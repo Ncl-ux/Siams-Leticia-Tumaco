@@ -25,7 +25,7 @@ import pandas as pd
 # Agregación anual
 # ---------------------------------------------------------------------------
 
-def agregar_serie_anual(serie: pd.DataFrame, agregacion: str) -> pd.DataFrame:
+def agregar_serie_anual(serie: pd.DataFrame, agregacion: str, *, frecuencia: str | None = None) -> pd.DataFrame:
     """Agrega una serie a escala anual y elimina años claramente incompletos.
 
     ``serie`` debe tener columnas ``Fecha`` y ``Valor``. Un año se conserva si
@@ -33,10 +33,18 @@ def agregar_serie_anual(serie: pd.DataFrame, agregacion: str) -> pd.DataFrame:
     lo que sirve tanto para datos diarios (~365) como mensuales (~12).
     ``agregacion`` es ``"sum"`` (p. ej. lluvia, mm/año) o cualquier otro valor
     para el promedio (p. ej. temperatura, °C).
+
+    Si se declara frecuencia (diaria, mensual, anual), se aplica el perfil
+    de calendario completo. Sin frecuencia se conserva el perfil histórico
+    para reproducir informes anteriores; sus sumas no garantizan completitud.
     """
+    if frecuencia is not None:
+        return agregar_anual_completo(serie, agregacion, frecuencia)
     df = serie[["Fecha", "Valor"]].copy().dropna()
     df["Fecha"] = pd.to_datetime(df["Fecha"], errors="coerce")
+    df["Valor"] = pd.to_numeric(df["Valor"], errors="coerce")
     df = df.dropna(subset=["Fecha", "Valor"])
+    df = df[np.isfinite(df["Valor"])]
     if df.empty:
         return pd.DataFrame(columns=["Año", "Valor", "N"])
 
@@ -59,6 +67,54 @@ def agregar_serie_anual(serie: pd.DataFrame, agregacion: str) -> pd.DataFrame:
 
     salida = pd.DataFrame({"Año": valores.index.astype(int), "Valor": valores.values, "N": n.values})
     return salida.dropna(subset=["Valor"]).sort_values("Año").reset_index(drop=True)
+
+
+def frecuencia_climatica(paquete):
+    """Frecuencia declarada por el origen, nunca por la densidad de datos."""
+    if paquete.get("fuente") == "IDEAM · exploratorio":
+        return "anual"  # Bogotá: años completos ya verificados por el lector.
+    if paquete.get("fuente") not in {"IDEAM", "NASA POWER"}:
+        return None  # GRACE conserva el perfil previo.
+    hoja = str(paquete.get("hoja", "")).casefold()
+    for tokens, frecuencia in ((("diari", "daily"), "diaria"), (("mensual", "monthly"), "mensual"), (("anual", "annual"), "anual")):
+        if any(t in hoja for t in tokens):
+            return frecuencia
+    return None
+
+
+def agregar_anual_completo(serie: pd.DataFrame, agregacion: str, frecuencia: str) -> pd.DataFrame:
+    """Perfil conservador: calendario completo, sin imputar ni escalar totales.
+
+    Mensual presupone valores de meses completos validados por la fuente;
+    anual presupone agregados completos previamente validados. Para medias
+    mensuales climáticas se pondera por días del mes, incluidos bisiestos.
+    """
+    if frecuencia not in {"diaria", "mensual", "anual"} or agregacion not in {"sum", "mean"}:
+        raise ValueError("Frecuencia o agregación desconocida.")
+    df = serie[["Fecha", "Valor"]].copy()
+    df["Fecha"] = pd.to_datetime(df["Fecha"], errors="coerce")
+    df["Valor"] = pd.to_numeric(df["Valor"], errors="coerce")
+    df = df.dropna(subset=["Fecha"])
+    periodo = {"diaria": "D", "mensual": "M", "anual": "Y"}[frecuencia]
+    df["Periodo"] = df.Fecha.dt.to_period(periodo)
+    if df.Periodo.duplicated().any():
+        raise ValueError("Periodos duplicados: verificar la frecuencia y la fuente antes de agregar.")
+    df = df[np.isfinite(df.Valor)]
+    if agregacion == "sum":  # el perfil climático usa sum exclusivamente para lluvia
+        df = df[df.Valor >= 0]
+    filas = []
+    for anio, g in df.groupby(df.Fecha.dt.year):
+        esperado = (366 if pd.Timestamp(int(anio), 1, 1).is_leap_year else 365) if frecuencia == "diaria" else (12 if frecuencia == "mensual" else 1)
+        if len(g) != esperado:
+            continue
+        if agregacion == "sum":
+            valor = g.Valor.sum()
+        elif frecuencia == "mensual":
+            valor = np.average(g.Valor, weights=g.Fecha.dt.days_in_month)
+        else:
+            valor = g.Valor.mean()
+        filas.append((int(anio), float(valor), int(esperado)))
+    return pd.DataFrame(filas, columns=["Año", "Valor", "N"])
 
 
 # ---------------------------------------------------------------------------
@@ -252,18 +308,21 @@ def prueba_pettitt(valores, alpha: float = 0.05) -> dict:
 
     Devuelve ``indice`` = posición (base 0) del último dato ANTES del cambio,
     ``K`` y el valor p aproximado p ≈ 2·exp(-6K²/(n³+n²)).
+    Si K=0 no existe un corte distinguible; el índice es None.
     """
     y = np.asarray(valores, dtype=float)
     y = y[np.isfinite(y)]
     n = len(y)
     if n < 5:
         raise ValueError("Pettitt requiere al menos 5 observaciones válidas.")
-    signos = np.sign(y[:, None] - y[None, :])  # sgn(x_i - x_j)
-    # U_t = Σ_{i<=t} Σ_{j>t} sgn(x_i - x_j)
-    u = np.array([signos[: t + 1, t + 1:].sum() for t in range(n - 1)], dtype=float)
+    # U_t = 2*sum(rangos[:t]) - t*(n+1); los rangos medios resuelven empates.
+    u = 2 * np.cumsum(_rangos_promedio(y))[:-1] - np.arange(1, n) * (n + 1)
     indice = int(np.argmax(np.abs(u)))
     k = float(abs(u[indice]))
     p = float(min(1.0, 2.0 * math.exp(-6.0 * k ** 2 / (n ** 3 + n ** 2))))
+    if k == 0:
+        return {"n": n, "K": k, "indice": None, "p": p, "significativa": False,
+                "media_antes": float("nan"), "media_despues": float("nan")}
     return {
         "n": n,
         "K": k,
@@ -281,11 +340,9 @@ def _snht_t(y: np.ndarray) -> tuple[float, int]:
     if sd == 0 or not np.isfinite(sd):
         return 0.0, 0
     z = (y - y.mean()) / sd
-    t = np.empty(n - 1)
-    for k in range(1, n):
-        z1 = z[:k].mean()
-        z2 = z[k:].mean()
-        t[k - 1] = k * z1 ** 2 + (n - k) * z2 ** 2
+    k = np.arange(1, n)
+    acumulado = np.cumsum(z)[:-1]
+    t = acumulado**2 / k + (z.sum() - acumulado)**2 / (n - k)
     i = int(np.argmax(t))
     return float(t[i]), i  # i = índice del último dato antes del cambio
 
@@ -295,12 +352,18 @@ def prueba_snht(valores, alpha: float = 0.05, simulaciones: int = 2000, semilla:
 
     El valor p se estima por Monte Carlo con series normales independientes
     del mismo tamaño (semilla fija: el resultado es reproducible).
+    Una serie constante no se puede estandarizar; el resultado es indefinido.
     """
     y = np.asarray(valores, dtype=float)
     y = y[np.isfinite(y)]
     n = len(y)
     if n < 5:
         raise ValueError("SNHT requiere al menos 5 observaciones válidas.")
+    if not isinstance(simulaciones, (int, np.integer)) or simulaciones < 1:
+        raise ValueError("Se requiere al menos una simulación entera.")
+    if np.ptp(y) == 0:
+        return {"n": n, "T0": float("nan"), "indice": None, "p": float("nan"),
+                "significativa": None, "media_antes": float("nan"), "media_despues": float("nan")}
     t0, indice = _snht_t(y)
     rng = np.random.default_rng(semilla)
     mayores = 0
@@ -330,15 +393,24 @@ def evaluar_homogeneidad(anios, valores, alpha: float = 0.05) -> dict:
     """
     x = np.asarray(anios, dtype=float)
     y = np.asarray(valores, dtype=float)
+    if x.ndim != 1 or x.shape != y.shape:
+        raise ValueError("Años y valores deben ser vectores de igual longitud.")
     m = np.isfinite(x) & np.isfinite(y)
     x, y = x[m], y[m]
+    if np.any(x != np.floor(x)) or np.any(np.diff(x) <= 0):
+        raise ValueError("Se requieren años enteros, únicos y ordenados.")
     pet = prueba_pettitt(y, alpha=alpha)
     snht = prueba_snht(y, alpha=alpha)
-    anio_pettitt = int(x[pet["indice"] + 1])
-    anio_snht = int(x[snht["indice"] + 1])
+    def intervalo(r):
+        i = r["indice"]
+        return (int(x[i]), int(x[i + 1])) if i is not None else (None, None)
+    previo_pet, anio_pettitt = intervalo(pet)
+    previo_snht, anio_snht = intervalo(snht)
     ambas = pet["significativa"] and snht["significativa"]
     alguna = pet["significativa"] or snht["significativa"]
-    if ambas:
+    if snht["significativa"] is None:
+        dictamen = "No evaluable: serie constante"
+    elif ambas:
         dictamen = "Probable inhomogeneidad"
     elif alguna:
         dictamen = "Dudosa"
@@ -351,6 +423,9 @@ def evaluar_homogeneidad(anios, valores, alpha: float = 0.05) -> dict:
         "snht_p": snht["p"],
         "snht_T0": snht["T0"],
         "anio_cambio_snht": anio_snht,
+        "ultimo_anio_antes_pettitt": previo_pet,
+        "ultimo_anio_antes_snht": previo_snht,
+        "anios_faltantes": int(x[-1] - x[0] + 1 - len(x)),
         "media_antes": pet["media_antes"],
         "media_despues": pet["media_despues"],
         "dictamen": dictamen,
@@ -359,13 +434,14 @@ def evaluar_homogeneidad(anios, valores, alpha: float = 0.05) -> dict:
 
 
 def analizar_serie_tendencia(serie: pd.DataFrame, agregacion: str, alpha: float = 0.05,
-                             anio_inicio: int | None = None, anio_fin: int | None = None):
+                             anio_inicio: int | None = None, anio_fin: int | None = None,
+                             *, frecuencia: str | None = None):
     """Agrega a escala anual y aplica Mann-Kendall + Sen (+ Hamed-Rao).
 
     Con ``anio_inicio``/``anio_fin`` se restringe el análisis a un subperiodo
     (por ejemplo, el tramo homogéneo de una serie con un cambio documentado).
     """
-    anual = agregar_serie_anual(serie, agregacion)
+    anual = agregar_serie_anual(serie, agregacion, frecuencia=frecuencia)
     if anio_inicio is not None:
         anual = anual[anual["Año"] >= anio_inicio]
     if anio_fin is not None:

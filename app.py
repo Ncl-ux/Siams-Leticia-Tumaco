@@ -67,7 +67,7 @@ try:
 except ImportError as error:
     mostrar_hidrogeoquimica = None
     ERROR_MODULO_HIDROGEOQUIMICA = str(error)
-from siams.tendencias import analizar_serie_tendencia
+from siams.tendencias import analizar_serie_tendencia, frecuencia_climatica
 from siams.tendencias import mann_kendall_hamed_rao  # SIAMS_M5_IMPORTADO
 from siams.componentes import mostrar_semaforo, mostrar_ficha_mapa, interpretacion_nasa, interpretacion_ideam_nasa, archivo_disponible, territorio_actual, mostrar_encabezado, mostrar_tarjeta
 from siams.mapas_datos import MAPAS_UBICACION_QGIS, MAPAS_POR_TERRITORIO, CARPETA_MAPAS
@@ -1042,12 +1042,18 @@ elif seccion == "Análisis de tendencias":
             )
         else:
             resumen_tendencias = []
+            omitidas_tendencias = []
             for variable, paquete in series_disp.items():
+                frecuencia = frecuencia_climatica(paquete)
+                if frecuencia is None and paquete["agregacion"] == "sum":
+                    omitidas_tendencias.append(f"{variable}: frecuencia sin identificar; no se publica un acumulado anual.")
+                    continue
                 try:
                     anual, res = analizar_serie_tendencia(
-                        paquete["serie"], paquete["agregacion"], alpha=0.05
+                        paquete["serie"], paquete["agregacion"], alpha=0.05, frecuencia=frecuencia
                     )
                     if res is None:
+                        omitidas_tendencias.append(f"{variable}: menos de cinco años válidos.")
                         continue
                     hr = mann_kendall_hamed_rao(anual["Año"], anual["Valor"])
                     resumen_tendencias.append({
@@ -1055,6 +1061,7 @@ elif seccion == "Análisis de tendencias":
                         "Fuente": paquete["fuente"],
                         "Periodo": f"{int(anual['Año'].min())}–{int(anual['Año'].max())}",
                         "Años": len(anual),
+                        "Perfil temporal": frecuencia_climatica(paquete) or "Histórico (75 % típico)",
                         "Tau": res["tau"],
                         "p-value": res["p"],
                         "p Hamed–Rao": hr["p"],
@@ -1063,8 +1070,13 @@ elif seccion == "Análisis de tendencias":
                         "Unidad/año": f"{paquete['unidad']}/año",
                         "Resultado": res["tendencia"],
                     })
-                except Exception:
+                except ValueError:
+                    omitidas_tendencias.append(f"{variable}: verificar frecuencia, fechas y valores de origen.")
                     continue
+            if omitidas_tendencias:
+                with st.expander("Variables no evaluables y motivos"):
+                    for motivo in omitidas_tendencias:
+                        st.caption(motivo)
 
             if not resumen_tendencias:
                 st.warning(
@@ -1137,6 +1149,7 @@ elif seccion == "Análisis de tendencias":
                 )
                 # M5_VISUAL_FIN
 
+                st.caption("Perfil calendario completo: fuentes climáticas con frecuencia declarada; las medias mensuales se ponderan por días. El perfil histórico (75 % típico) se conserva para GRACE y frecuencia no identificada; no garantiza totales anuales completos. Los meses de origen deben estar previamente validados.")
                 st.subheader("Resultados por variable")
                 tabla_tend = df_resumen_tend.copy()
                 tabla_tend["Cambio tras corregir"] = [
@@ -1166,7 +1179,7 @@ elif seccion == "Análisis de tendencias":
                 )
                 paquete = series_disp[seleccion]
                 anual, res = analizar_serie_tendencia(
-                    paquete["serie"], paquete["agregacion"], alpha=0.05
+                    paquete["serie"], paquete["agregacion"], alpha=0.05, frecuencia=frecuencia_climatica(paquete)
                 )
 
                 if res is not None:
@@ -1218,9 +1231,7 @@ elif seccion == "Análisis de tendencias":
 
                     tendencia_sen = res["intercepto"] + res["pendiente"] * anual["Año"].astype(float)
                     fig = go.Figure()
-                    vista_anual = anual
-                    if es_ideam_bogota:
-                        vista_anual = anual.set_index("Año").reindex(range(int(anual["Año"].min()), int(anual["Año"].max()) + 1)).rename_axis("Año").reset_index()
+                    vista_anual = anual.set_index("Año").reindex(range(int(anual["Año"].min()), int(anual["Año"].max()) + 1)).rename_axis("Año").reset_index()
                     fig.add_trace(go.Scatter(
                         x=vista_anual["Año"], y=vista_anual["Valor"],
                         mode="lines+markers", name=seleccion, connectgaps=False,

@@ -18,7 +18,7 @@ def prueba(d, tipo):
     if out['estado']=='calculado':
         dates,z=seasonal_z(sorted(d),[d[k] for k in sorted(d)])
         p=prueba_pettitt(z)
-        out.update(pettitt_p=p['p'],pettitt_corte=dates[p['indice']],pettitt_K=p['K'])
+        out.update(pettitt_p=p['p'],pettitt_corte=dates[p['indice']] if p['indice'] is not None else None,pettitt_K=p['K'])
     return {k:v for k,v in out.items() if k not in ('anomalias','perfil')}
 
 def calcular(m):

@@ -26,7 +26,7 @@ except ImportError:
     xr = None
 
 from .utilidades import _fechas_desde_dataframe, normalizar_etiqueta
-from .estadistica import (agregar_serie_anual, mann_kendall, pendiente_sen,
+from .estadistica import (agregar_serie_anual, frecuencia_climatica, mann_kendall, pendiente_sen,
                          mann_kendall_hamed_rao as _hamed_rao_central)
 from .cache_archivos import version_archivo as _version_archivo
 
@@ -167,8 +167,8 @@ def _extraer_series_historicas_excel(ruta_texto: str, version, version_externa=N
     return resultados
 
 
-def analizar_serie_tendencia(serie: pd.DataFrame, agregacion: str, alpha: float = 0.05):
-    anual = agregar_serie_anual(serie, agregacion)
+def analizar_serie_tendencia(serie: pd.DataFrame, agregacion: str, alpha: float = 0.05, *, frecuencia=None):
+    anual = agregar_serie_anual(serie, agregacion, frecuencia=frecuencia)
     if len(anual) < 5:
         return anual, None
     mk = mann_kendall(anual["Valor"].values, alpha=alpha)
