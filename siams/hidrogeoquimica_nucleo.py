@@ -48,6 +48,8 @@ assert abs(sum(r[2] for r in IRCA) - 100) < 1e-9
 NIVELES = [(5, 'Sin riesgo'), (14, 'Bajo'), (35, 'Medio'), (80, 'Alto'), (100, 'Inviable sanitariamente')]
 
 def nivel(irca):
+    if not math.isfinite(irca) or not 0 <= irca <= 100:
+        return 'No calculable'
     # Cuadro 7: 0–5; 5,1–14; 14,1–35; 35,1–80; 80,1–100 (se usa el límite superior inclusivo)
     for tope, n in NIVELES:
         if irca <= tope + 1e-9: return n
@@ -69,14 +71,22 @@ def evaluar(codigo, signo, valor):
     fila = next(r for r in IRCA if r[0] == codigo)
     _, _, _, vmin, vmax, _, conv = fila
     v = valor * conv
-    if signo == '<':           # el valor real está entre 0 y el LD
-        if vmin is not None: return 'no concluyente', v
+    if signo not in ('', '<') or not math.isfinite(v) or v < 0 or (signo == '<' and v == 0):
+        return 'no válido', v
+    if signo == '<':           # intervalo [0, LD), no reemplazar por LD/2
+        # La carga histórica normaliza <= a <; conservar incertidumbre en igualdad.
+        if vmin is not None:
+            return ('no cumple' if v < vmin else 'no concluyente'), v
         return ('cumple' if v <= vmax else 'no concluyente'), v
     ok = (vmin is None or v >= vmin) and (vmax is None or v <= vmax)
     return ('cumple' if ok else 'no cumple'), v
 
 def irca_muestra(params):
-    """params: dict codigo -> (signo, valor). Devuelve tabla y resumen."""
+    """IRCA académico parcial (Cuadro 6), no certificación sanitaria.
+
+    Los límites base/superior solo abarcan parámetros evaluables y censura;
+    no incorporan los parámetros ausentes ni las reglas especiales del art. 13.
+    """
     filas = []
     for cod, nom, pts, vmin, vmax, und, conv in IRCA:
         if cod not in params:
@@ -86,12 +96,14 @@ def irca_muestra(params):
         filas.append(dict(codigo=cod, caracteristica=nom, puntaje=pts, signo=sg, valor_limite_und=v,
                           minimo=vmin, maximo=vmax, unidad=und, estado=est))
     t = pd.DataFrame(filas)
-    an = t[t.estado != 'no analizado']
+    an = t[t.estado.isin(['cumple', 'no cumple', 'no concluyente'])]
     den = an.puntaje.sum()
     nc = an[an.estado == 'no cumple'].puntaje.sum()
     ninc = an[an.estado == 'no concluyente'].puntaje.sum()
-    base = 100 * nc / den; maxi = 100 * (nc + ninc) / den
+    base = 100 * nc / den if den else float('nan')
+    maxi = 100 * (nc + ninc) / den if den else float('nan')
     return t, dict(suma_analizadas=den, suma_no_cumple=nc, suma_no_concluyente=ninc,
+                   cobertura_puntaje_pct=float(den), parametros_invalidos=int((t.estado == 'no válido').sum()),
                    irca=round(base, 1), nivel=nivel(round(base, 1)),
                    irca_max=round(maxi, 1), nivel_max=nivel(round(maxi, 1)))
 

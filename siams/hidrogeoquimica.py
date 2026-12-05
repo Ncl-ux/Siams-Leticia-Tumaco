@@ -98,13 +98,16 @@ def _irca_figura(resumen):
 def _tabla_irca(muestra, alternativo):
     p = parametros_de(muestra, nitratos_en_no3=alternativo)
     if not set(p).intersection({k for k, *_ in hq.IRCA}):
-        return pd.DataFrame(columns=["caracteristica", "puntaje", "estado", "resultado", "límite", "unidad"]), {
-            "irca": float("nan"), "irca_max": float("nan"), "nivel": "No calculable"
+        return pd.DataFrame(columns=["caracteristica", "puntaje", "estado", "signo", "resultado", "mínimo", "máximo", "unidad"]), {
+            "irca": float("nan"), "irca_max": float("nan"), "nivel": "No calculable",
+            "nivel_max": "No calculable", "cobertura_puntaje_pct": 0., "parametros_invalidos": 0
         }
     t,res = detalle_irca(muestra,nitratos_en_no3=alternativo)
     tabla=t[["caracteristica","puntaje","estado"]].copy()
+    tabla["signo"] = t.get("signo", pd.Series(dtype=object))
     tabla["resultado"] = t.get("valor_limite_und", pd.Series(dtype=float))
-    tabla["límite"] = t.get("maximo", pd.Series(dtype=float))
+    tabla["mínimo"] = t.get("minimo", pd.Series(dtype=float))
+    tabla["máximo"] = t.get("maximo", pd.Series(dtype=float))
     tabla["unidad"] = t.get("unidad", pd.Series(dtype=object))
     return tabla,res
 
@@ -276,7 +279,10 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             "de su límite de detección: no significa necesariamente cero."
         )
     st.info("El IRCA de esta sección se presenta como ejercicio de evaluación sobre muestras individuales de agua cruda: "
-            "no constituye una declaración de potabilidad ni una evaluación oficial de un sistema de suministro.")
+            "no constituye una declaración de potabilidad ni una evaluación oficial de un sistema de suministro. "
+            "Solo incluye características del Cuadro 6 disponibles; no aplica las reglas especiales del art. 13 "
+            "para sustancias de los arts. 5 y 8 ni Giardia/Cryptosporidium. Los límites microbiológicos "
+            "dependen de la técnica; se mantiene el criterio conservador de cero sin validación del método.")
     fuentes=["Base de Leticia (informes del taller)","Cargar CSV / Excel", "Ingreso manual"]
     preferida=0 if territorio=="Leticia" else 1
     fuente=st.radio("Fuente de información",fuentes,index=preferida,horizontal=True,key="siams_fq_fuente")
@@ -363,7 +369,7 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
                 "una red de abastecimiento. Si los rombos están lejos de sus barras, "
                 "la incertidumbre por resultados no concluyentes es mayor."
             )
-        st.dataframe(resultado[["informe","sede","grupo_punto","fecha_uso","irca","irca_max","nivel","error_balance_pct","origen_nak","nak_usado_meq"]],hide_index=True,width="stretch")
+        st.dataframe(resultado[["informe","sede","grupo_punto","fecha_uso","irca","irca_max","nivel","nivel_max","cobertura_puntaje_pct","parametros_irca_invalidos","error_balance_pct","origen_nak","nak_usado_meq"]],hide_index=True,width="stretch")
         ce=resultado.dropna(subset=["CE_medida","CE_estimada"])
         if not ce.empty:
             st.markdown(
@@ -398,8 +404,11 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
         a.metric("IRCA base",f"{ir['irca']:.1f}%" if math.isfinite(ir['irca']) else "No calculable")
         b.metric("IRCA superior",f"{ir['irca_max']:.1f}%" if math.isfinite(ir['irca_max']) else "No calculable")
         c.metric("Clasificación base",ir["nivel"])
-        st.caption("Cálculo: IRCA = 100 × (Σ puntajes de características no conformes) / (Σ puntajes analizados). "
-                   "El límite superior añade las características no concluyentes por <LD.")
+        st.caption(f"Cobertura del puntaje del Cuadro 6: {ir['cobertura_puntaje_pct']:.1f}% · "
+                   f"Clasificación superior: {ir['nivel_max']} · Resultados inválidos: {ir['parametros_invalidos']}.")
+        st.caption("Cálculo: IRCA = 100 × (Σ puntajes de características no conformes) / (Σ puntajes evaluables). "
+                   "El límite superior añade las características no concluyentes por <LD; no representa "
+                   "incertidumbre por parámetros no analizados ni un límite del IRCA sanitario completo.")
         if math.isfinite(ir["irca"]):
             st.markdown(
                 f"**Interpretación de esta muestra:** el **IRCA base de {ir['irca']:.1f}%** "
@@ -415,7 +424,7 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             "**Cómo leer la tabla:** 'cumple' = está dentro del límite usado; "
             "'no cumple' = lo supera o queda fuera de él; 'no concluyente' = "
             "el resultado no permite decidir; 'no analizado' = no hay medición "
-            "de ese parámetro en el informe."
+            "de ese parámetro en el informe; 'no válido' = resultado no evaluable, excluido del puntaje."
         )
         st.dataframe(tabla,width="stretch",hide_index=True)
         st.markdown("**Alcalinidad y balance iónico**")

@@ -162,9 +162,12 @@ def analizar(df: pd.DataFrame, *, nitratos_en_no3: bool = False, regla_ld: str =
         if any(k in p for k, *_ in hq.IRCA):
             _, ir = hq.irca_muestra(p)
             resumen.update(irca=ir["irca"], irca_max=ir["irca_max"], nivel=ir["nivel"],
-                           puntos_analizados=ir["suma_analizadas"])
+                           puntos_analizados=ir["suma_analizadas"], nivel_max=ir["nivel_max"],
+                           cobertura_puntaje_pct=ir["cobertura_puntaje_pct"],
+                           parametros_irca_invalidos=ir["parametros_invalidos"])
         else:
-            resumen.update(irca=float("nan"), irca_max=float("nan"), nivel="Sin información", puntos_analizados=0.)
+            resumen.update(irca=float("nan"), irca_max=float("nan"), nivel="Sin información", puntos_analizados=0.,
+                           nivel_max="Sin información", cobertura_puntaje_pct=0., parametros_irca_invalidos=0)
         resumen.update(hco3_mg=float("nan"), co3_mg=float("nan"),
                        error_balance_pct=float("nan"), nak_inferido_meq=float("nan"),
                        nak_usado_meq=float("nan"), origen_nak="no_calculado",

@@ -1,0 +1,12 @@
+# R10.3C — IRCA e ICA: alcance y control de calidad
+
+Referencias: [Resolución 2115 de 2007, arts. 4–15](https://normograma.invima.gov.co/compilacion/docs/resolucion_minproteccion_2115_2007.htm) y [definición ICA del IDEAM](https://ideam.gov.co/atencion-y-servicios-a-la-ciudadania/glosario/ica).
+
+- Los 22 puntajes del Cuadro 6 suman 100. Se conservan los límites fisicoquímicos existentes, incluyendo nitratos como NO3 y nitritos como NO2; la entrada como N se convierte antes de evaluar.
+- Para un resultado estrictamente menor que LD, si LD es menor al mínimo aceptable positivo, todo el intervalo incumple. En igualdad se conserva la incertidumbre porque la carga histórica normaliza ≤ a <; no se supone una desigualdad estricta sin revisar la fuente. Si el límite superior de un parámetro sin mínimo es mayor o igual a LD, el intervalo cumple. Otros casos permanecen inconclusos. No se usa LD/2 en IRCA.
+- Sin características evaluables, el índice queda indefinido. Valores numéricos no válidos se excluyen y se contabilizan explícitamente; la cobertura de puntaje corresponde a los puntos evaluables respecto de los 100 del Cuadro 6. Se muestra la clasificación del extremo superior además de la base. Ambos extremos son escenarios parciales de censura, no límites de riesgo sanitario total.
+- Se conserva el criterio microbiológico conservador histórico (cero); el Cuadro 5 distingue métodos, incluida la técnica enzima-sustrato con <1 microorganismo por 100 mL. No se presume el método a partir de la unidad NMP. La validación de los informes y la adaptación por método quedan pendientes.
+- Este cálculo académico por muestra de agua cruda no certifica potabilidad. No implementa la regla especial del artículo 13 (sustancias de los arts. 5 y 8 y Giardia/Cryptosporidium), ni vigilancia oficial mensual. La regla del cloro residual es de agua distribuida; no debe extrapolarse a una obligación de cloración de las muestras crudas.
+- No se recalcula el CSV público de Leticia: sus índices precalculados requieren cotejo con las fuentes originales. No se ha identificado un motor ICA en el código del inventario. El ICA IDEAM evalúa aguas superficiales con cinco o seis variables y no se deduce del IRCA; no se implementa una fórmula nueva ni se imputan variables faltantes.
+
+Pruebas sintéticas en `tests/test_irca_r103c.py`. Los datos originales de laboratorio no forman parte del inventario local de código; ejecutar las pruebas históricas en el repositorio completo y revisar cualquier diferencia en los resultados censurados antes de aprobar.

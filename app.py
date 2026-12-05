@@ -2104,6 +2104,10 @@ elif seccion == "Calidad del agua e IRCA":
             "la calidad del agua de toda el área municipal.",
         )
 
+    st.info("El IRCA corresponde al agua para consumo humano (Resolución 2115 de 2007). "
+            "El ICA del IDEAM evalúa corrientes superficiales y no se calcula a partir del IRCA. "
+            "Esta sección no calcula el ICA ni certifica potabilidad.")
+
     irca = pd.DataFrame(
         {
             "Clasificación": [
@@ -2114,6 +2118,7 @@ elif seccion == "Calidad del agua e IRCA":
                 "Inviable sanitariamente",
                 "Sin información",
             ],
+            "Intervalo IRCA (%)": ["0–5", "5,1–14", "14,1–35", "35,1–80", "80,1–100", "—"],
             "Representación": [
                 "Verde",
                 "Azul",
