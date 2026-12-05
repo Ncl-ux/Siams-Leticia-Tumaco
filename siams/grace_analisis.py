@@ -54,7 +54,7 @@ def combinar_grace_lluvia(grace: pd.DataFrame, chirps: pd.DataFrame,
     esperado = pd.Series([calendar.monthrange(i.year, i.month)[1] for i in diario.index], index=diario.index)
     diario['sum'] = diario['sum'].where(diario['count'].ge((esperado * 0.9).apply(np.ceil)))
     partes.append(diario['sum'].rename('NASA_POWER_mm_mes'))
-    tabla = pd.concat(partes, axis=1).sort_index()
+    tabla = pd.concat(partes, axis=1, sort=True).sort_index()
     if tabla.empty:
         return pd.DataFrame(columns=['Fecha', 'GWSA_B_cm', 'GWSA_A_cm', 'CHIRPS_mm_mes', 'NASA_POWER_mm_mes'])
     meses = pd.date_range(tabla.index.min(), tabla.index.max(), freq='MS')

@@ -14,6 +14,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 
+from .graficos import estilo_hidrogeoquimica as _leyenda
 from . import hidrogeoquimica_nucleo as hq
 from .hidrogeoquimica_datos import (
     BASE, ROOT, RECURSOS, NOMBRES, UNIDADES, IONICOS_REQUERIDOS,
@@ -37,18 +38,6 @@ def _base_incluida() -> pd.DataFrame:
     return normalizar_base(pd.read_csv(BASE, dtype={"informe": str}))
 
 
-def _leyenda(fig, titulo="", eje_x="", eje_y="", alto=410):
-    fig.update_layout(
-        title=dict(text=titulo, font=dict(size=17), x=0),
-        xaxis_title=eje_x, yaxis_title=eje_y,
-        hovermode="closest", height=alto,
-        margin=dict(l=15, r=20, t=68, b=45),
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        legend=dict(orientation="h", y=-0.2, x=0),
-    )
-    fig.update_xaxes(showgrid=True, gridcolor="rgba(125,130,130,0.13)", zeroline=False)
-    fig.update_yaxes(showgrid=True, gridcolor="rgba(125,130,130,0.13)", zeroline=False)
-    return fig
 
 
 def _descarga(data: pd.DataFrame, nombre: str, etiqueta: str, key: str):

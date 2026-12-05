@@ -4,7 +4,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from .ana_leticia_datos import cargar_series, resumen, mensual, comparar, PERIODOS, periodo_consulta
 from .ideam_leticia import _css, _metrica
-from .grace_interfaz import _grafico
+from .graficos import estilo_serie_publica as _grafico
 
 MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
 COLORES = {'ANA Tabatinga':'#18796F', 'IDEAM Leticia':'#4284B3'}

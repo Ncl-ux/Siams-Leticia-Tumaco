@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from .graficos import figura_serie_grace as _figura
 
 CARPETA_DATOS = Path(__file__).resolve().parent.parent / "data/processed/grace/leticia"
 if not CARPETA_DATOS.is_dir():
@@ -160,20 +161,6 @@ def _rio_leticia() -> pd.DataFrame:
     ).sort_values("Fecha")
 
 
-def _figura(titulo: str, eje_y: str) -> go.Figure:
-    figura = go.Figure()
-    figura.update_layout(
-        title={"text": titulo, "x": 0, "font": {"size": 17}},
-        xaxis_title="Fecha", yaxis_title=eje_y,
-        hovermode="x unified", height=420,
-        margin=dict(l=18, r=18, t=68, b=30),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        legend=dict(orientation="h", y=-0.23, x=0),
-    )
-    figura.update_xaxes(showgrid=True, gridcolor="rgba(125,130,130,.15)")
-    figura.update_yaxes(showgrid=True, gridcolor="rgba(125,130,130,.15)")
-    return figura
 
 
 def _mensual_con_huecos(df: pd.DataFrame, columna: str) -> pd.DataFrame:

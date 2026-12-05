@@ -14,6 +14,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from .graficos import estilo_serie_publica as _grafico
 from .grace_datos import RAIZ, DATOS_PUBLICOS, cargar, leer_csv_seguro
 from .grace_analisis import (
     FUENTES_DIARIAS, validar_lluvia_diaria, indicadores_diarios,
@@ -35,16 +36,6 @@ ETIQUETAS_LLUVIA = {
 }
 
 
-def _grafico(fig: go.Figure, eje_y: str, alto: int=410) -> go.Figure:
-    fig.update_layout(
-        height=alto, margin=dict(l=10,r=14,t=33,b=46),
-        paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',
-        hovermode='x unified',font=dict(size=12),
-        xaxis=dict(title=None, showgrid=False),
-        yaxis=dict(title=eje_y,gridcolor='rgba(130,142,150,.16)',zeroline=False),
-        legend=dict(orientation='h',x=0,y=-0.25),
-    )
-    return fig
 
 
 def _plot(fig: go.Figure, key: str, eje: str, alto: int=410) -> None:
