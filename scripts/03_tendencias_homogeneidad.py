@@ -34,13 +34,15 @@ NOMBRE_SEDE = {"tumaco": "Tumaco", "leticia": "Leticia", "arauca": "Arauca", "la
 
 def fila(sede, fuente, variable, unidad, g, nota=""):
     mk = mann_kendall(g["valor"])
-    hr = mann_kendall_hamed_rao(g["valor"])
+    hr = mann_kendall_hamed_rao(g["valor"], anios=g["anio"])
     sen = pendiente_sen(g["anio"], g["valor"])
     h = evaluar_homogeneidad(g["anio"], g["valor"]) if len(g) >= 10 else {}
     return {
         "sede": sede, "fuente": fuente, "variable": variable, "unidad_anual": unidad,
         "periodo": f"{g['anio'].min()}-{g['anio'].max()}", "n_anios": len(g),
         "tau": round(mk["tau"], 3), "p_mk": round(mk["p"], 5), "p_hamed_rao": round(hr["p"], 5),
+        "hr_disponible": hr["disponible"], "hr_motivo": hr["motivo"],
+        "hr_max_lags": hr["max_lags"], "hr_metodo": hr["metodo"],
         "sen_por_anio": round(sen["pendiente"], 4), "tendencia_mk": mk["tendencia"],
         "pettitt_p": round(h.get("pettitt_p", float("nan")), 5),
         "snht_p": round(h.get("snht_p", float("nan")), 5),

@@ -1153,8 +1153,8 @@ elif seccion == "Análisis de tendencias":
                 st.dataframe(tabla_tend, width="stretch", hide_index=True)
                 st.caption(
                     "p-value: Mann–Kendall original. p Hamed–Rao: varianza corregida "
-                    "por autocorrelación de los rangos sin tendencia (hasta 3 rezagos). "
-                    "«No evaluable» indica años no consecutivos o datos insuficientes. "
+                    "por autocorrelación de los rangos sin tendencia (hasta 3 rezagos, con signo). "
+                    "«No evaluable» indica que no se cumplen las condiciones del método. "
                     "La pendiente de Sen no cambia."
                 )
 
@@ -1269,7 +1269,7 @@ elif seccion == "Análisis de tendencias":
                 with st.expander("Cómo leer Mann–Kendall, Hamed–Rao y Sen", expanded=False):
                     st.markdown(
                         "**Mann–Kendall** prueba si existe una tendencia monotónica; "
-                        "**Hamed–Rao** ajusta su varianza para considerar autocorrelación temporal; "
+                        "**Hamed–Rao** ajusta su varianza para considerar autocorrelación temporal; puede aumentarla o reducirla; "
                         "**Sen** estima la magnitud del cambio por año. "
                         "El umbral α = 0,05 determina si el p-value es significativo. "
                         "Cuando Hamed–Rao es *No evaluable* no debe interpretarse como ausencia de tendencia. "

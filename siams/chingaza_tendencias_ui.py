@@ -103,7 +103,7 @@ def mostrar_resultados_tendencia(mk, sen, hr, anios, unidad_anual):
 
         c2.metric("Factor de varianza", _fmt(hr.get("factor_varianza")))
 
-        st.caption("Corrección por autocorrelación de rangos según la implementación de SIAMS.")
+        st.caption("Corrección por autocorrelación de rangos con signo (hasta 3 rezagos). El factor puede ser menor o mayor que uno.")
 
     else:
 

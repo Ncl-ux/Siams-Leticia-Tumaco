@@ -159,54 +159,75 @@ def _rangos_promedio(y: np.ndarray) -> np.ndarray:
     return pd.Series(y).rank(method="average").to_numpy(dtype=float)
 
 
-def mann_kendall_hamed_rao(valores, alpha: float = 0.05, alpha_acf: float = 0.05) -> dict:
-    """Mann-Kendall modificado de Hamed y Rao (1998) para series autocorrelacionadas.
+def mann_kendall_hamed_rao(valores, alpha: float = 0.05, alpha_acf: float = 0.05,
+                           *, anios=None, max_lags: int | None = None) -> dict:
+    """Aproximación de Hamed–Rao (1998), con suma de autocorrelaciones con signo.
 
-    1. Se quita la tendencia de Sen a la serie.
-    2. Se calcula la autocorrelación de los rangos de la serie sin tendencia.
-    3. Solo se usan los rezagos significativos (|r_k| > z_(1-a/2)/sqrt(n)).
-    4. Var(S)* = Var(S) · n/n*, con n/n* = 1 + 2/(n(n-1)(n-2)) Σ (n-k)(n-k-1)(n-k-2) r_k.
+    El perfil anual exige al menos 10 años enteros, ordenados y consecutivos.
+    Sin años explícitos se supone una serie regular (mínimo histórico: 5 datos).
+    max_lags=None conserva todos los rezagos con peso no nulo; la UI usa 3.
+    Si la varianza corregida no es positiva, no se informa una prueba válida.
     """
+    if not (0 < alpha < 1 and 0 < alpha_acf < 1):
+        raise ValueError("Los niveles alfa deben estar entre 0 y 1.")
+    if max_lags is not None and (not isinstance(max_lags, (int, np.integer)) or max_lags < 1):
+        raise ValueError("max_lags debe ser un entero positivo o None.")
     y = np.asarray(valores, dtype=float)
-    y = y[np.isfinite(y)]
+    x = np.arange(1, y.size + 1, dtype=float) if anios is None else np.asarray(anios, dtype=float)
+    if y.ndim != 1 or x.shape != y.shape:
+        raise ValueError("Se requieren vectores de años y valores de igual longitud.")
+    validos = np.isfinite(x) & np.isfinite(y)
+    x, y = x[validos], y[validos]
     n = len(y)
-    if n < 5:
-        raise ValueError("Mann-Kendall requiere al menos 5 observaciones válidas.")
-
-    base = mann_kendall(y, alpha=alpha)
-    x = np.arange(1, n + 1, dtype=float)
-    sen = pendiente_sen(x, y)["pendiente"]
-    residuo = y - sen * x
+    nan = float("nan")
+    base = {"disponible": False, "motivo": "", "n": n, "p": nan,
+            "tendencia": "No evaluable", "significativa": None,
+            "lag1": nan, "lags_significativos": [], "factor_varianza": nan,
+            "factor_n_n_efectivo": nan, "var_S": nan, "Z": nan,
+            "metodo": "Hamed y Rao (1998), corrección con signo", "alpha": alpha,
+            "alpha_acf": alpha_acf, "max_lags": 0, "umbral_acf": nan}
+    minimo = 10 if anios is not None else 5
+    if n < minimo:
+        if anios is None:
+            raise ValueError("Mann-Kendall requiere al menos 5 observaciones válidas.")
+        return {**base, "motivo": "Se requieren al menos 10 años válidos para esta corrección exploratoria."}
+    if np.any(x != np.floor(x)) or np.any(np.diff(x) != 1):
+        return {**base, "motivo": "Hay años faltantes, repetidos, no enteros o desordenados; se requieren pasos consecutivos."}
+    original = mann_kendall(y, alpha=alpha)
+    base.update(S=original["S"], tau=original["tau"], var_S_original=original["var_S"])
+    if original["var_S"] <= 0:
+        return {**base, "motivo": "La serie no presenta variabilidad suficiente para evaluar la tendencia."}
+    # Índices 1..n equivalentes a los años consecutivos, sin restar épocas grandes.
+    t = np.arange(1, n + 1, dtype=float)
+    sen = pendiente_sen(t, y)["pendiente"]
+    residuo = y - sen * t
+    if not np.isfinite(residuo).all():
+        return {**base, "motivo": "No fue posible eliminar la tendencia de Sen."}
     rangos = _rangos_promedio(residuo)
-    rangos = rangos - rangos.mean()
-    denominador = float(np.sum(rangos ** 2))
-
-    z_crit = 1.959963984540054 if abs(alpha_acf - 0.05) < 1e-12 else _z_critico(alpha_acf)
-    limite = z_crit / math.sqrt(n)
-    suma = 0.0
-    if denominador > 0:
-        for k in range(1, n - 1):
-            r_k = float(np.sum(rangos[:-k] * rangos[k:]) / denominador)
-            if abs(r_k) > limite:
-                suma += (n - k) * (n - k - 1) * (n - k - 2) * r_k
-    factor = 1.0 + 2.0 / (n * (n - 1) * (n - 2)) * suma
-    if not np.isfinite(factor) or factor <= 0:
-        factor = 1.0
-
-    var_corr = base["var_S"] * factor
-    z = _z_desde_s(base["S"], var_corr)
+    r = rangos - rangos.mean()
+    # Evitar autocorrelación espuria por redondeo en series perfectamente lineales.
+    tolerancia = 8 * np.finfo(float).eps * max(float(np.max(np.abs(y))), float(np.max(np.abs(sen*t))))
+    denominador = float(np.sum(r ** 2)) if np.ptp(residuo) > tolerancia else 0.0
+    limite = _z_critico(alpha_acf) / math.sqrt(n)
+    numero_lags = min(n - 3, max_lags if max_lags is not None else n - 3)
+    acf, lags, suma = {}, [], 0.0
+    for k in range(1, numero_lags + 1):
+        rho = float(np.sum(r[:-k] * r[k:]) / denominador) if denominador > 0 else 0.0
+        acf[k] = rho
+        if abs(rho) > limite:
+            lags.append(k)
+            suma += (n-k) * (n-k-1) * (n-k-2) * rho
+    factor = 1.0 + 2.0 / (n * (n-1) * (n-2)) * suma
+    base.update(lag1=acf.get(1, nan), lags_significativos=lags, max_lags=numero_lags,
+                umbral_acf=limite, factor_varianza=float(factor), factor_n_n_efectivo=float(factor))
+    var_corr = original["var_S"] * factor
+    if not np.isfinite(var_corr) or var_corr <= 0:
+        return {**base, "motivo": "La corrección produjo una varianza no positiva o no finita; no se sustituye por MK original."}
+    z = _z_desde_s(original["S"], var_corr)
     p = _p_bilateral(z)
     significativa = p < alpha
-    return {
-        **base,
-        "var_S": float(var_corr),
-        "Z": float(z),
-        "p": float(p),
-        "significativa": bool(significativa),
-        "tendencia": _texto_tendencia(significativa, base["tau"]),
-        "factor_n_n_efectivo": float(factor),
-        "metodo": "Hamed y Rao (1998)",
-    }
+    return {**base, "disponible": True, "var_S": float(var_corr), "Z": float(z), "p": float(p),
+            "significativa": bool(significativa), "tendencia": _texto_tendencia(significativa, original["tau"])}
 
 
 def _z_critico(alpha: float) -> float:
@@ -354,12 +375,14 @@ def analizar_serie_tendencia(serie: pd.DataFrame, agregacion: str, alpha: float 
         return anual, None
     mk = mann_kendall(anual["Valor"].values, alpha=alpha)
     sen = pendiente_sen(anual["Año"].values, anual["Valor"].values)
-    hr = mann_kendall_hamed_rao(anual["Valor"].values, alpha=alpha)
+    hr = mann_kendall_hamed_rao(anual["Valor"].values, alpha=alpha, anios=anual["Año"].values)
     resultado = {
         **mk, **sen,
         "p_hamed_rao": hr["p"],
         "tendencia_hamed_rao": hr["tendencia"],
         "significativa_hamed_rao": hr["significativa"],
+        "motivo_hamed_rao": hr["motivo"],
+        "max_lags_hamed_rao": hr["max_lags"],
     }
     return anual, resultado
 
