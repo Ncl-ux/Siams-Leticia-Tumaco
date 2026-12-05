@@ -26,6 +26,7 @@ except ImportError:
     xr = None
 
 from .utilidades import _fechas_desde_dataframe, normalizar_etiqueta
+from .estadistica import agregar_serie_anual, mann_kendall, pendiente_sen
 
 VARIABLES_TENDENCIA = {
     "Precipitación": {
@@ -154,109 +155,6 @@ def extraer_series_historicas_excel(ruta_texto: str, version_archivo=None):
                 }
     return resultados
 
-def agregar_serie_anual(serie: pd.DataFrame, agregacion: str) -> pd.DataFrame:
-    """Agrega una serie a escala anual y elimina años claramente incompletos."""
-    df = serie[["Fecha", "Valor"]].copy().dropna()
-    df["Fecha"] = pd.to_datetime(df["Fecha"], errors="coerce")
-    df = df.dropna(subset=["Fecha", "Valor"])
-    if df.empty:
-        return pd.DataFrame(columns=["Año", "Valor", "N"])
-
-    df["Año"] = df["Fecha"].dt.year
-    conteos = df.groupby("Año")["Valor"].count()
-    if conteos.empty:
-        return pd.DataFrame(columns=["Año", "Valor", "N"])
-
-    # El número típico de observaciones por año permite trabajar tanto con datos
-    # diarios (~365) como mensuales (~12) sin fijar una frecuencia a mano.
-    positivos = conteos[conteos > 0]
-    esperado = float(positivos.median()) if not positivos.empty else 1.0
-    umbral = max(1.0, 0.75 * esperado)
-    anios_validos = conteos[conteos >= umbral].index
-    df = df[df["Año"].isin(anios_validos)]
-
-    if agregacion == "sum":
-        valores = df.groupby("Año")["Valor"].sum(min_count=1)
-    else:
-        valores = df.groupby("Año")["Valor"].mean()
-    n = df.groupby("Año")["Valor"].count()
-
-    salida = pd.DataFrame({"Año": valores.index.astype(int), "Valor": valores.values, "N": n.values})
-    return salida.dropna(subset=["Valor"]).sort_values("Año").reset_index(drop=True)
-
-def mann_kendall(valores, alpha: float = 0.05) -> dict:
-    """Prueba Mann-Kendall bilateral con corrección por empates, sin dependencias extra."""
-    y = np.asarray(valores, dtype=float)
-    y = y[np.isfinite(y)]
-    n = len(y)
-    if n < 5:
-        raise ValueError("Mann-Kendall requiere al menos 5 observaciones válidas.")
-
-    s = 0
-    for i in range(n - 1):
-        s += int(np.sign(y[i + 1:] - y[i]).sum())
-
-    _, conteos = np.unique(y, return_counts=True)
-    empates = conteos[conteos > 1]
-    var_s = (
-        n * (n - 1) * (2 * n + 5)
-        - np.sum(empates * (empates - 1) * (2 * empates + 5))
-    ) / 18.0
-
-    if var_s <= 0:
-        z = 0.0
-    elif s > 0:
-        z = (s - 1) / math.sqrt(var_s)
-    elif s < 0:
-        z = (s + 1) / math.sqrt(var_s)
-    else:
-        z = 0.0
-
-    # erfc entrega directamente la probabilidad bilateral de una normal estándar.
-    p = math.erfc(abs(z) / math.sqrt(2.0))
-    tau = s / (0.5 * n * (n - 1))
-    significativa = p < alpha
-
-    if significativa and tau > 0:
-        tendencia = "Creciente significativa"
-    elif significativa and tau < 0:
-        tendencia = "Decreciente significativa"
-    else:
-        tendencia = "Sin tendencia significativa"
-
-    return {
-        "n": n,
-        "S": float(s),
-        "var_S": float(var_s),
-        "Z": float(z),
-        "p": float(p),
-        "tau": float(tau),
-        "significativa": bool(significativa),
-        "tendencia": tendencia,
-        "alpha": float(alpha),
-    }
-
-def pendiente_sen(anios, valores) -> dict:
-    """Pendiente de Sen y ordenada robusta para una serie anual."""
-    x = np.asarray(anios, dtype=float)
-    y = np.asarray(valores, dtype=float)
-    mascara = np.isfinite(x) & np.isfinite(y)
-    x, y = x[mascara], y[mascara]
-    if len(y) < 2:
-        return {"pendiente": float("nan"), "intercepto": float("nan")}
-
-    pendientes = []
-    for i in range(len(y) - 1):
-        dx = x[i + 1:] - x[i]
-        validos = dx != 0
-        if validos.any():
-            pendientes.extend(((y[i + 1:][validos] - y[i]) / dx[validos]).tolist())
-
-    if not pendientes:
-        return {"pendiente": float("nan"), "intercepto": float("nan")}
-    pendiente = float(np.median(pendientes))
-    intercepto = float(np.median(y - pendiente * x))
-    return {"pendiente": pendiente, "intercepto": intercepto}
 
 def analizar_serie_tendencia(serie: pd.DataFrame, agregacion: str, alpha: float = 0.05):
     anual = agregar_serie_anual(serie, agregacion)
