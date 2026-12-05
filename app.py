@@ -1,24 +1,9 @@
 from pathlib import Path
-
 from textwrap import dedent
-
-from html import escape
-
 import logging
-
-import math
-
-import unicodedata
-
-import subprocess
-
-import tempfile
-
-import re
 
 import streamlit as st
 
-import streamlit.components.v1 as components
 
 import pandas as pd
 
@@ -63,9 +48,9 @@ st.set_page_config(
 from siams.estilos import aplicar_estilos
 aplicar_estilos()
 
-from siams.catalogo import MESES, UNAL_SEDES, TERRITORIOS, ESTADO_COMPONENTES, METADATOS_MAPAS, FUENTES_CLIMATICAS
-from siams.utilidades import normalizar_etiqueta, resolver_carpeta_preferida, resolver_subcarpeta, buscar_archivo_exacto, buscar_excel_climatico, _fechas_desde_dataframe, CARPETA_PROYECTO, CARPETA_DATOS_HIDRO
-from siams.grace import encontrar_archivo_gws, ARCHIVO_GWS, cargar_dataset_gws, distancia_haversine_km, extraer_gws_territorio, climatologia_gws, calcular_ggdi
+from siams.catalogo import MESES, UNAL_SEDES, TERRITORIOS, ESTADO_COMPONENTES
+from siams.utilidades import normalizar_etiqueta, buscar_excel_climatico, CARPETA_PROYECTO, CARPETA_DATOS_HIDRO
+from siams.grace import ARCHIVO_GWS, cargar_dataset_gws, extraer_gws_territorio, climatologia_gws, calcular_ggdi
 
 # Complementos de Leticia; un fallo de importación no bloquea las demás sedes.
 try:
@@ -81,21 +66,21 @@ try:
 except ImportError as error:
     mostrar_hidrogeoquimica = None
     ERROR_MODULO_HIDROGEOQUIMICA = str(error)
-from siams.tendencias import VARIABLES_TENDENCIA, _buscar_columna_variable, extraer_series_historicas_excel, agregar_serie_anual, mann_kendall, pendiente_sen, analizar_serie_tendencia
+from siams.tendencias import analizar_serie_tendencia
 from siams.tendencias import mann_kendall_hamed_rao  # SIAMS_M5_IMPORTADO
-from siams.componentes import clase_estado, mostrar_semaforo, resumen_estados, mostrar_ficha_mapa, interpretacion_leticia, interpretacion_nasa, interpretacion_ideam_nasa, interpretacion_tumaco, archivo_disponible, territorio_actual, mostrar_encabezado, mostrar_tarjeta
-from siams.mapas_datos import MAPAS_LETICIA, MAPAS_TUMACO, MAPAS_MEDELLIN, MAPAS_SAN_ANDRES, MAPAS_ARAUCA, MAPAS_BOGOTA, MAPAS_UBICACION_QGIS, FICHA_QGIS_REFERENCIA, MAPAS_POR_TERRITORIO, encontrar_carpeta_mapas, CARPETA_MAPAS_QGIS, CARPETA_MAPAS
-from siams.swot import CARPETA_GIFS, GIFS_SWOT_POR_TERRITORIO, GIFS_SWOT_ANTIGUOS, buscar_gif_swot, mostrar_gifs_swot, CARPETA_TARJETAS_SWOT, TARJETAS_SWOT_POR_TERRITORIO, TARJETAS_SWOT_NOMBRES_NUEVOS, buscar_tarjeta_swot, _mostrar_tarjetas_rio_swot, mostrar_tarjetas_swot, CARPETAS_BUSQUEDA_MAPAS, EXTENSIONES_IMAGEN, EXTENSIONES_MAPA
-from siams.clima import _columna_nasa, series_tendencia_territorio, encontrar_archivo_excel, encontrar_archivo_clima_leticia, ARCHIVO_CLIMA_LETICIA, convertir_fecha_excel, cargar_clima_leticia, ARCHIVO_NASA_TUMACO, ARCHIVO_IDEAM_TUMACO, ARCHIVO_IDEAM_ARAUCA, ARCHIVO_CLIMA_MEDELLIN, ARCHIVO_CLIMA_SAN_ANDRES, ARCHIVO_CLIMA_ARAUCA, ARCHIVO_CLIMA_LA_PAZ, ARCHIVOS_CLIMA_NASA, ARCHIVOS_NASA, ARCHIVOS_IDEAM, archivo_nasa_territorio, cargar_nasa_tumaco, cargar_ideam_tumaco, decisiones_climaticas_ideam, decisiones_climaticas_tumaco, periodo_texto, clima_prototipo
-from siams.cartografia import MAPAS_QGIS_NOMBRES_NUEVOS, buscar_mapa, mostrar_pdf_mapa, _circulo_geografico, mostrar_mapa_interactivo_bogota, mostrar_mapa_interactivo_territorio, mostrar_ficha_tecnica_qgis, mostrar_navegador_ubicacion_bogota, mostrar_navegador_ubicacion_qgis
-from siams.mapbiomas import CARPETA_COBERTURAS, COBERTURAS_POR_TERRITORIO, COLORES_COBERTURAS, encontrar_csv_coberturas, MAPBIOMAS_GIFS_POR_TERRITORIO, MAPBIOMAS_GIFS_NOMBRES_ANTIGUOS, buscar_gif_mapbiomas, _mostrar_gif_mapbiomas, mostrar_presentacion_cobertura_mapbiomas, buscar_csv_natural_antropico, _tipo_natural_antropico, _numero_antnat, cargar_csv_natural_antropico, mostrar_analisis_natural_antropico, cargar_csv_cobertura, preparar_cobertura_nivel, comparar_coberturas, mostrar_resumen_coberturas, mostrar_analisis_coberturas_nivel, mostrar_coberturas_mapbiomas
-from siams.landsat import CARPETA_LANDSAT, COLORES_LANDSAT, carpeta_landsat_sede, inventario_landsat, anio_gif_landsat, leer_csv_landsat, _leer_landsat_si_existe, _tabla_areas_landsat, preparar_gif_landsat_lento, mostrar_landsat_territorio
-from siams.sentinel import CARPETA_SENTINEL, CARPETAS_SENTINEL_POR_TERRITORIO, SENTINEL_ARCHIVOS_POR_TERRITORIO, SENTINEL_DESCRIPCIONES, carpeta_sentinel_territorio, buscar_animaciones_sentinel, _mostrar_gif_sentinel, _panel_sentinel, mostrar_sentinel_territorio
+from siams.componentes import mostrar_semaforo, mostrar_ficha_mapa, interpretacion_nasa, interpretacion_ideam_nasa, archivo_disponible, territorio_actual, mostrar_encabezado, mostrar_tarjeta
+from siams.mapas_datos import MAPAS_UBICACION_QGIS, MAPAS_POR_TERRITORIO, CARPETA_MAPAS
+from siams.swot import mostrar_gifs_swot, mostrar_tarjetas_swot
+from siams.clima import _columna_nasa, series_tendencia_territorio, ARCHIVO_CLIMA_LETICIA, convertir_fecha_excel, cargar_clima_leticia, ARCHIVO_NASA_TUMACO, ARCHIVO_IDEAM_TUMACO, ARCHIVO_IDEAM_ARAUCA, ARCHIVO_CLIMA_MEDELLIN, ARCHIVO_CLIMA_SAN_ANDRES, ARCHIVO_CLIMA_ARAUCA, ARCHIVO_CLIMA_LA_PAZ, ARCHIVOS_CLIMA_NASA, ARCHIVOS_IDEAM, archivo_nasa_territorio, cargar_nasa_tumaco, cargar_ideam_tumaco, decisiones_climaticas_ideam, periodo_texto, clima_prototipo
+from siams.cartografia import buscar_mapa, mostrar_mapa_interactivo_territorio, mostrar_navegador_ubicacion_qgis
+from siams.mapbiomas import COBERTURAS_POR_TERRITORIO, encontrar_csv_coberturas, mostrar_coberturas_mapbiomas
+from siams.landsat import mostrar_landsat_territorio
+from siams.sentinel import mostrar_sentinel_territorio
 from siams.humedad_atmosferica import mostrar_humedad_territorio
 from siams.sedes_2026 import ultima_actualizacion, mostrar_niveles, mostrar_cargar_datos_campo, mostrar_pruebas_bombeo, mostrar_fq_sede, mostrar_fq_bogota, mostrar_isotopos
 FECHA_ACTUALIZACION = ultima_actualizacion(FECHA_ACTUALIZACION_BASE)
 from siams.estados import actualizar_estado_coberturas, actualizar_estado_landsat
-from siams.inicio import obtener_hallazgos_clave, mostrar_mapa_sedes_unal, tabla_disponibilidad, SIAMS_SEDES_PORTADA, CARPETA_FOTOS_SEDES, foto_sede_portada, foto_sede_data_uri, recursos_reales_sede_portada, _fecha_valida_portada, periodo_excel_sede_portada, periodo_csv_mapbiomas_portada, periodos_reales_sede_portada, ir_a_ficha_sede_siams, mostrar_sintesis_sedes_inicio
+from siams.inicio import obtener_hallazgos_clave, mostrar_mapa_sedes_unal, tabla_disponibilidad, mostrar_sintesis_sedes_inicio
 from siams.fuentes_creditos import mostrar_fuentes_y_creditos, mostrar_creditos_institucionales
 from siams.homogeneidad_a1 import renderizar_a1_homogeneidad  # SIAMS_A1_IMPORT
 

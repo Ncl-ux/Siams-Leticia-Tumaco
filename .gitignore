@@ -13,15 +13,12 @@ swot_regenerado_revision/
 
 # --- de la versión corregida ---
 # Entornos virtuales (nunca subirlos: el .venv del historial original pesaba ~470 MB)
-.venv/
 venv/
 env/
 .conda/
 
 # Python
-__pycache__/
 *.py[cod]
-.pytest_cache/
 .ipynb_checkpoints/
 
 # Sistema operativo y editores
@@ -71,3 +68,8 @@ _netrc
 /INFORMACIÓN CHINGAZA_Acueducto.xlsx
 /Datos IDEAM.zip
 /data/processed/actualizacion/ideam_chingaza*.csv
+
+# Inventarios locales de auditoría (no publicar resultados ni copias de código)
+/_auditoria_siams/
+/SIAMS_Inventario_*.zip
+/inventario_siams.py
