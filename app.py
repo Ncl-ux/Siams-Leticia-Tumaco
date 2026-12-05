@@ -10,8 +10,6 @@ import math
 
 import unicodedata
 
-import base64
-
 import subprocess
 
 import tempfile
@@ -247,195 +245,19 @@ def mostrar_mapa_imagen(
     if descripcion:
         st.markdown(descripcion)
 
-if ICONO_SIAMS is not None:
-    tipo_logo = "image/png" if ICONO_SIAMS.suffix.casefold() == ".png" else "image/jpeg"
-    logo_base64 = base64.b64encode(ICONO_SIAMS.read_bytes()).decode("ascii")
-    logo_html = (
-        f'<img src="data:{tipo_logo};base64,{logo_base64}" '
-        'alt="Logotipo del Semillero SIAMS">'
-    )
-else:
-    logo_html = '<span class="siams-sidebar-brand__fallback" aria-hidden="true">💧</span>'
-
-st.sidebar.markdown(
-    '<div class="siams-sidebar-brand">'
-    f'<div class="siams-sidebar-brand__logo">{logo_html}</div>'
-    '<div class="siams-sidebar-brand__label">'
-    '<strong>SIAMS</strong>'
-    '<small>Plataforma hidroambiental</small>'
-    '</div></div>',
-    unsafe_allow_html=True,
-)
-
-territorio = st.sidebar.selectbox(
-    "Territorio",
-    ["Bogotá", "Leticia", "Tumaco", "Medellín", "San Andrés", "Arauca", "La Paz", "Chingaza"],
-    key="siams_nav_territorio",
-)
-
-grupo = st.sidebar.selectbox(
-    "Sección principal",
-    [
-        "Inicio",
-        "Territorio",
-        "Clima y datos",
-        "Subsuelo y calidad del agua",
-        "Monitoreo",
-        "Proyecto",
-    ],
-    key="siams_nav_grupo",
-)
-
 from siams.ideam_leticia import mostrar_ideam_leticia
 from siams.ideam_bogota import mostrar_ideam_bogota, mostrar_homogeneidad_bogota
 from siams.precipitacion_satelital import mostrar_precipitacion_satelital
 from siams.ideam_bogota_clima import mostrar_contraste_clima_bogota, agregar_tendencias_ideam_bogota
 
-SUBMENUS = {
-    "Inicio": [
-        "Inicio",
-    ],
-    "Territorio": [
-        "Resumen territorial",
-        "Mapa y territorio",
-        "Hidrología",
-        "Cobertura y relieve",
-        "Landsat",
-        "Origen de humedad atmosférica",
-        "Sentinel-2",
-    ],
-    "Clima y datos": [
-        "Clima",
-        "Análisis de tendencias",
-        "Homogeneidad (A1)",
-        "Estaciones y datos",
-    ],
-    "Subsuelo y calidad del agua": [
-        "Geología",
-        "Hidrogeología",
-        "Agua subterránea (GRACE)",
-        "Hidrogeoquímica",
-        "Pruebas de bombeo",
-        "Isótopos",
-        "Calidad del agua e IRCA",
-    ],
-    "Monitoreo": [
-        "Niveles de agua subterránea",
-        "Cargar datos de campo",
-        "Monitoreo y curvas",
-        "Comparar territorios",
-    ],
-    "Proyecto": [
-        "Metodología",
-        "Fuentes y descargas",
-        "Sobre SIAMS",
-    ],
-}
+from siams.navegacion import mostrar_navegacion
 
-opciones_submenu = SUBMENUS[grupo]
-if grupo == 'Clima y datos' and territorio in ('Leticia', 'Bogotá'):
-    opciones_submenu = list(opciones_submenu)
-    opciones_submenu.insert(opciones_submenu.index('Clima') + 1, 'Precipitación IDEAM')
-# SIAMS_IDEAM_CLIMA_V2
-if grupo == 'Territorio' and territorio == 'Leticia':
-    opciones_submenu = list(opciones_submenu)
-    opciones_submenu.insert(opciones_submenu.index('Hidrología') + 1, 'Río Amazonas (ANA / IDEAM)')
-
-if len(opciones_submenu) == 1:
-    seccion = opciones_submenu[0]
-else:
-    seccion = st.sidebar.radio(
-        "Contenido",
-        opciones_submenu,
-        key=f"siams_nav_contenido_{normalizar_etiqueta(grupo)}",
-    )
-
-st.sidebar.divider()
-
-st.sidebar.caption("Semillero de Investigación de Aguas y Modelación Subterránea")
-st.sidebar.caption("Prototipo académico. Información sujeta a revisión.")
-# Contacto del semillero: componentes nativos para respetar el CSS de SIAMS.
-# El nombre del desarrollador solo aparece en «Sobre SIAMS → Identidad y créditos».
-st.sidebar.markdown("**✉️ Contacto**")
-st.sidebar.caption("Semillero SIAMS")
-st.sidebar.markdown("siamsfi_bog@unal.edu.co")
-st.sidebar.caption("Contacto de la plataforma")
-st.sidebar.markdown("yomontoyaz@unal.edu.co")
-
-st.sidebar.success(f"Versión activa: {VERSION_APP}")
+territorio, grupo, seccion = mostrar_navegacion(ICONO_SIAMS, VERSION_APP)
 
 if MODO_DESARROLLO:
-    with st.sidebar.expander("Diagnóstico de archivos", expanded=False):
-        st.write(f"**Script:** `{Path(__file__).name}`")
-        st.write(f"**Carpeta de mapas temáticos:** `{CARPETA_MAPAS}`")
-        st.write(f"**Raíz del proyecto:** `{CARPETA_PROYECTO}`")
-        st.write(f"**Carpeta Excel:** `{CARPETA_DATOS_HIDRO}`")
-        st.write(f"**Carpeta PDF QGIS:** `{CARPETA_MAPAS_QGIS}`")
-        excel_detectados = sorted(
-            archivo.name for archivo in CARPETA_DATOS_HIDRO.glob("*")
-            if archivo.is_file() and archivo.suffix.casefold() == ".xlsx"
-            and not archivo.name.startswith("~$")
-        )
-        st.write(f"**Excel detectados en {CARPETA_DATOS_HIDRO.name}:**")
-        st.code("\n".join(excel_detectados) if excel_detectados else "Ningún Excel detectado", language=None)
-        archivos_detectados = set()
-        for carpeta_revision in CARPETAS_BUSQUEDA_MAPAS:
-            if carpeta_revision.is_dir():
-                for archivo in carpeta_revision.iterdir():
-                    if archivo.is_file() and archivo.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp", ".pdf"}:
-                        archivos_detectados.add(str(archivo.relative_to(CARPETA_PROYECTO)))
-        st.write("**Mapas detectados:**")
-        st.code("\n".join(sorted(archivos_detectados)) if archivos_detectados else "Ningún mapa detectado", language=None)
-        st.write(f"**Carpeta Landsat:** `{CARPETA_LANDSAT}`")
-        landsat_inv = inventario_landsat(territorio)
-        st.write("**Landsat detectado para la sede:**")
-        st.code(
-            "\n".join([p.name for p in landsat_inv["gifs"]] +
-                      [p.name for p in (landsat_inv["areas"], landsat_inv["control"]) if p is not None])
-            or "Ningún archivo Landsat detectado",
-            language=None,
-        )
-        st.write(f"**Carpeta de coberturas:** `{CARPETA_COBERTURAS}`")
-        csv_detectados = []
-        carpeta_tablas_mapbiomas = CARPETA_PROYECTO / "data/processed/mapbiomas"
-        for config_cob in COBERTURAS_POR_TERRITORIO.values():
-            carpeta_cob = resolver_subcarpeta(carpeta_tablas_mapbiomas, config_cob["carpeta"])
-            if not carpeta_cob.is_dir():
-                carpeta_cob = resolver_subcarpeta(CARPETA_COBERTURAS, config_cob["carpeta"])
-            if carpeta_cob.is_dir():
-                csv_detectados.extend(str(p.relative_to(CARPETA_PROYECTO)) for p in carpeta_cob.iterdir() if p.is_file() and p.suffix.casefold() == ".csv")
-        st.code("\n".join(sorted(csv_detectados)) if csv_detectados else "Ningún CSV de coberturas detectado", language=None)
-        gifs_detectados = []
-        if CARPETA_GIFS.exists() and CARPETA_GIFS.is_dir():
-            gifs_detectados = sorted(
-                archivo.name for archivo in CARPETA_GIFS.iterdir()
-                if archivo.is_file() and archivo.suffix.casefold() == ".gif"
-            )
-        st.write(f"**Carpeta GIF:** `{CARPETA_GIFS}`")
-        st.write("**GIF SWOT detectados:**")
-        st.code("\n".join(gifs_detectados) if gifs_detectados else "Ningún GIF detectado", language=None)
+    from siams.diagnostico_ui import mostrar_diagnostico_archivos
 
-        tarjetas_detectadas = []
-        if CARPETA_TARJETAS_SWOT.exists() and CARPETA_TARJETAS_SWOT.is_dir():
-            tarjetas_detectadas = sorted(
-                archivo.name for archivo in CARPETA_TARJETAS_SWOT.iterdir()
-                if archivo.is_file() and archivo.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp"}
-            )
-        st.write(f"**Carpeta tarjetas SWOT:** `{CARPETA_TARJETAS_SWOT}`")
-        st.write("**Tarjetas SWOT detectadas:**")
-        st.code(
-            "\n".join(tarjetas_detectadas) if tarjetas_detectadas else "Ninguna tarjeta SWOT detectada",
-            language=None,
-        )
-        st.write(f"**NetCDF GWSa:** `{Path(ARCHIVO_GWS).name if ARCHIVO_GWS else 'No encontrado'}`")
-        st.write(f"**Carpeta Sentinel:** `{carpeta_sentinel_territorio(territorio)}`")
-        archivos_sentinel_detectados = buscar_animaciones_sentinel(territorio)
-        lista_sentinel = [
-            f"{anio} · {tipo}: {ruta.name}"
-            for anio, grupo in sorted(archivos_sentinel_detectados.items(), reverse=True)
-            for tipo, ruta in sorted(grupo.items())
-        ]
-        st.code("\n".join(lista_sentinel) if lista_sentinel else "Ningún GIF Sentinel detectado", language=None)
+    mostrar_diagnostico_archivos(territorio, Path(__file__).name)
 
 info = territorio_actual(territorio)
 
