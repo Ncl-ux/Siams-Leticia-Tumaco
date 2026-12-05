@@ -88,7 +88,7 @@ from siams.tendencias import mann_kendall_hamed_rao  # SIAMS_M5_IMPORTADO
 from siams.componentes import clase_estado, mostrar_semaforo, resumen_estados, mostrar_ficha_mapa, interpretacion_leticia, interpretacion_nasa, interpretacion_ideam_nasa, interpretacion_tumaco, archivo_disponible, territorio_actual, mostrar_encabezado, mostrar_tarjeta
 from siams.mapas_datos import MAPAS_LETICIA, MAPAS_TUMACO, MAPAS_MEDELLIN, MAPAS_SAN_ANDRES, MAPAS_ARAUCA, MAPAS_BOGOTA, MAPAS_UBICACION_QGIS, FICHA_QGIS_REFERENCIA, MAPAS_POR_TERRITORIO, encontrar_carpeta_mapas, CARPETA_MAPAS_QGIS, CARPETA_MAPAS
 from siams.swot import CARPETA_GIFS, GIFS_SWOT_POR_TERRITORIO, GIFS_SWOT_ANTIGUOS, buscar_gif_swot, mostrar_gifs_swot, CARPETA_TARJETAS_SWOT, TARJETAS_SWOT_POR_TERRITORIO, TARJETAS_SWOT_NOMBRES_NUEVOS, buscar_tarjeta_swot, _mostrar_tarjetas_rio_swot, mostrar_tarjetas_swot, CARPETAS_BUSQUEDA_MAPAS, EXTENSIONES_IMAGEN, EXTENSIONES_MAPA
-from siams.clima import series_tendencia_territorio, encontrar_archivo_excel, encontrar_archivo_clima_leticia, ARCHIVO_CLIMA_LETICIA, convertir_fecha_excel, cargar_clima_leticia, ARCHIVO_NASA_TUMACO, ARCHIVO_IDEAM_TUMACO, ARCHIVO_IDEAM_ARAUCA, ARCHIVO_CLIMA_MEDELLIN, ARCHIVO_CLIMA_SAN_ANDRES, ARCHIVO_CLIMA_ARAUCA, ARCHIVO_CLIMA_LA_PAZ, ARCHIVOS_CLIMA_NASA, ARCHIVOS_NASA, ARCHIVOS_IDEAM, archivo_nasa_territorio, cargar_nasa_tumaco, cargar_ideam_tumaco, decisiones_climaticas_ideam, decisiones_climaticas_tumaco, periodo_texto, clima_prototipo
+from siams.clima import _columna_nasa, series_tendencia_territorio, encontrar_archivo_excel, encontrar_archivo_clima_leticia, ARCHIVO_CLIMA_LETICIA, convertir_fecha_excel, cargar_clima_leticia, ARCHIVO_NASA_TUMACO, ARCHIVO_IDEAM_TUMACO, ARCHIVO_IDEAM_ARAUCA, ARCHIVO_CLIMA_MEDELLIN, ARCHIVO_CLIMA_SAN_ANDRES, ARCHIVO_CLIMA_ARAUCA, ARCHIVO_CLIMA_LA_PAZ, ARCHIVOS_CLIMA_NASA, ARCHIVOS_NASA, ARCHIVOS_IDEAM, archivo_nasa_territorio, cargar_nasa_tumaco, cargar_ideam_tumaco, decisiones_climaticas_ideam, decisiones_climaticas_tumaco, periodo_texto, clima_prototipo
 from siams.cartografia import MAPAS_QGIS_NOMBRES_NUEVOS, buscar_mapa, mostrar_pdf_mapa, _circulo_geografico, mostrar_mapa_interactivo_bogota, mostrar_mapa_interactivo_territorio, mostrar_ficha_tecnica_qgis, mostrar_navegador_ubicacion_bogota, mostrar_navegador_ubicacion_qgis
 from siams.mapbiomas import CARPETA_COBERTURAS, COBERTURAS_POR_TERRITORIO, COLORES_COBERTURAS, encontrar_csv_coberturas, MAPBIOMAS_GIFS_POR_TERRITORIO, MAPBIOMAS_GIFS_NOMBRES_ANTIGUOS, buscar_gif_mapbiomas, _mostrar_gif_mapbiomas, mostrar_presentacion_cobertura_mapbiomas, buscar_csv_natural_antropico, _tipo_natural_antropico, _numero_antnat, cargar_csv_natural_antropico, mostrar_analisis_natural_antropico, cargar_csv_cobertura, preparar_cobertura_nivel, comparar_coberturas, mostrar_resumen_coberturas, mostrar_analisis_coberturas_nivel, mostrar_coberturas_mapbiomas
 from siams.landsat import CARPETA_LANDSAT, COLORES_LANDSAT, carpeta_landsat_sede, inventario_landsat, anio_gif_landsat, leer_csv_landsat, _leer_landsat_si_existe, _tabla_areas_landsat, preparar_gif_landsat_lento, mostrar_landsat_territorio
@@ -100,111 +100,6 @@ from siams.estados import actualizar_estado_coberturas, actualizar_estado_landsa
 from siams.inicio import obtener_hallazgos_clave, mostrar_mapa_sedes_unal, tabla_disponibilidad, SIAMS_SEDES_PORTADA, CARPETA_FOTOS_SEDES, foto_sede_portada, foto_sede_data_uri, recursos_reales_sede_portada, _fecha_valida_portada, periodo_excel_sede_portada, periodo_csv_mapbiomas_portada, periodos_reales_sede_portada, ir_a_ficha_sede_siams, mostrar_sintesis_sedes_inicio
 from siams.fuentes_creditos import mostrar_fuentes_y_creditos, mostrar_creditos_institucionales
 from siams.homogeneidad_a1 import renderizar_a1_homogeneidad  # SIAMS_A1_IMPORT
-
-# =========================================================
-# NASA POWER · Compatibilidad A2 y A3 (solo en app.py)
-# Se conservan las fórmulas y los complementos de GRACE e hidrogeoquímica.
-# Los productos NASA semanales reutilizan los lectores existentes.
-# =========================================================
-
-
-def _columna_nasa(df: pd.DataFrame, opciones: tuple[str, ...], hoja: str) -> str:
-    """Reconoce encabezados antiguos y A2/A3 sin confundir variables."""
-    actuales = {normalizar_etiqueta(col): col for col in df.columns}
-    for candidato in opciones:
-        encontrada = actuales.get(normalizar_etiqueta(candidato))
-        if encontrada is not None:
-            return encontrada
-    raise ValueError(
-        f"La hoja {hoja} no tiene ninguna de las columnas esperadas: "
-        + ", ".join(opciones)
-    )
-
-
-@st.cache_data(show_spinner=False)
-def _leer_nasa_climatologia_a2a3(ruta: str, version_archivo: tuple[int, int], tumaco_ideam: bool = False):
-    """Carga regímenes antiguos/A2-A3; no transforma valores numéricos."""
-    p = pd.read_excel(ruta, sheet_name="Regimen_P")
-    t = pd.read_excel(ruta, sheet_name="Regimen_T")
-    hr = pd.read_excel(ruta, sheet_name="Regimen_HR")
-    clim = pd.read_excel(ruta, sheet_name="Climatologia_mensual")
-    indicadores_df = pd.read_excel(ruta, sheet_name="Indicadores")
-
-    col_p = _columna_nasa(p, (
-        "precipitacion_media_mensual_multianual_mm_mes",
-        "precipitacion_media_mensual_mm_mes",
-        "precipitacion_acumulada_mm_mes",
-        "precipitacion_mm_mes",
-        "precipitacion_mm_dia",
-    ), "Regimen_P")
-    # Regimen_P representa la MEDIA de acumulados de cada mes, no lluvia diaria.
-    etiqueta_p = "Precipitación NASA (mm)" if tumaco_ideam else "Precipitación mensual (mm)"
-    p = p[["mes", col_p]].rename(columns={col_p: etiqueta_p})
-
-    temp = {
-        "temperatura_media_C": "Temperatura media NASA (°C)" if tumaco_ideam else "Temperatura media (°C)",
-        "temperatura_maxima_C": "Temperatura máxima NASA (°C)" if tumaco_ideam else "Temperatura máxima (°C)",
-        "temperatura_minima_C": "Temperatura mínima NASA (°C)" if tumaco_ideam else "Temperatura mínima (°C)",
-    }
-    columnas_t = ["mes"]
-    renombrar_t = {}
-    for original, destino in temp.items():
-        if original in t.columns:
-            columnas_t.append(original)
-            renombrar_t[original] = destino
-        elif original == "temperatura_media_C":
-            raise ValueError("Regimen_T no contiene temperatura_media_C")
-    t = t[columnas_t].rename(columns=renombrar_t)
-
-    col_hr = _columna_nasa(hr, ("humedad_relativa_pct",), "Regimen_HR")
-    etiqueta_hr = "Humedad NASA (%)" if tumaco_ideam else "Humedad relativa (%)"
-    hr = hr[["mes", col_hr]].rename(columns={col_hr: etiqueta_hr})
-
-    col_radiacion = _columna_nasa(clim, (
-        "radiacion_solar_media_diaria_MJ_m2_dia",
-        "radiacion_solar_media_MJ_m2_dia",
-        "radiacion_solar_MJ_m2_dia",
-        "radiacion_solar_kWh_m2_dia",
-    ), "Climatologia_mensual")
-    # Los seis Excel de SIAMS se generaron con POWER AG. El campo antiguo decía
-    # kWh, pero el procesamiento original no convirtió el valor entregado en MJ.
-    # La corrección es de ETIQUETA; no se multiplica ni divide la serie.
-    m = " NASA" if tumaco_ideam else ""
-    otras = clim[["mes", "viento_2m_m_s", "presion_superficie_kPa", col_radiacion]].rename(
-        columns={
-            "viento_2m_m_s": f"Viento a 2 m{m} (m/s)",
-            "presion_superficie_kPa": f"Presión{m} (kPa)" if tumaco_ideam else "Presión superficial (kPa)",
-            col_radiacion: f"Radiación{m} (MJ/m²/día)" if tumaco_ideam else "Radiación solar (MJ/m²/día)",
-        }
-    )
-
-    df = p.merge(t, on="mes", how="inner").merge(hr, on="mes", how="inner")
-    df = df.merge(otras, on="mes", how="inner").sort_values("mes").reset_index(drop=True)
-    df["Mes"] = df["mes"].map(dict(enumerate(MESES, start=1)))
-    df = df.drop(columns="mes")
-    orden = ["Mes", etiqueta_p, *renombrar_t.values(), etiqueta_hr, *otras.columns.drop("mes")]
-    df = df[orden]
-
-    indicadores = dict(zip(indicadores_df["Indicador"].astype(str), indicadores_df["Valor"]))
-    for clave in ("Fecha inicial", "Fecha final"):
-        if clave in indicadores:
-            indicadores[clave] = convertir_fecha_excel(indicadores[clave])
-    return df, indicadores
-
-
-def cargar_clima_leticia(ruta_texto: str):
-    """Lector adaptado A2/A3 para todas las sedes NASA sin cambiar clima.py."""
-    archivo = Path(ruta_texto)
-    st_archivo = archivo.stat()
-    return _leer_nasa_climatologia_a2a3(str(archivo), (st_archivo.st_mtime_ns, st_archivo.st_size))
-
-
-def cargar_nasa_tumaco(ruta_texto: str):
-    """Lector compatible NASA POWER + IDEAM para Tumaco y Arauca."""
-    archivo = Path(ruta_texto)
-    st_archivo = archivo.stat()
-    return _leer_nasa_climatologia_a2a3(str(archivo), (st_archivo.st_mtime_ns, st_archivo.st_size), True)
-
 
 _series_tendencia_original = series_tendencia_territorio
 
