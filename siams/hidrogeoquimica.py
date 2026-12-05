@@ -13,6 +13,7 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
+from .descargas import csv_descarga
 
 from .graficos import estilo_hidrogeoquimica as _leyenda
 from . import hidrogeoquimica_nucleo as hq
@@ -41,7 +42,7 @@ def _base_incluida() -> pd.DataFrame:
 
 
 def _descarga(data: pd.DataFrame, nombre: str, etiqueta: str, key: str):
-    st.download_button(etiqueta, data=data.to_csv(index=False).encode("utf-8-sig"),
+    st.download_button(etiqueta, data=csv_descarga(data, index=False),
                        file_name=nombre, mime="text/csv", key=key)
 
 

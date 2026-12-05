@@ -2,6 +2,7 @@
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from .descargas import csv_descarga
 from .precipitacion_satelital_datos import SEDES, cargar, inventario, pares, ideam_bogota, ideam_leticia
 from .catalogo import MESES
 
@@ -58,5 +59,5 @@ def mostrar_precipitacion_satelital(territorio):
             fig.update_layout(title='Régimen mensual sobre fechas comunes a todas las fuentes',yaxis_title='mm/mes')
             st.plotly_chart(fig,width="stretch")
         else: st.info('No existen meses comunes a todas las fuentes seleccionadas. Selecciona menos fuentes para comparar el régimen.')
-    st.download_button('Descargar series mensuales comparadas',t.to_csv().encode('utf-8-sig'),f'precipitacion_fuentes_{sede}.csv','text/csv',key=f'sat_descarga_{sede}')
+    st.download_button('Descargar series mensuales comparadas',csv_descarga(t, index=True),f'precipitacion_fuentes_{sede}.csv','text/csv',key=f'sat_descarga_{sede}')
     st.caption('Sin mes calendario en curso; NASA POWER e IDEAM Bogotá requieren cobertura diaria completa. CHIRPS Final puede faltar en celdas costeras o marinas. IMERG Final tiene latencia de varios meses. No se reemplazan ni combinan versiones.')

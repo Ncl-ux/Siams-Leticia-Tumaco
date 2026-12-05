@@ -11,6 +11,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from .descargas import csv_descarga
 
 from siams.datos_campo import URL_APP_XUE, cargar_esquema
 
@@ -116,7 +117,7 @@ def mostrar_niveles(territorio: str) -> None:
             st.dataframe(info.dropna().to_frame("valor"), width="stretch")
     st.caption(f"Fuente: sondas Keller/Diver y mediciones manuales del proyecto; Bogotá incluye la serie de la "
                f"Oficina de Gestión Ambiental (OGA) UNAL. {meta.get('fuente_dem', '')}.")
-    st.download_button("Descargar serie (CSV)", s.to_csv(index=False).encode("utf-8"), f"niveles_{pozo}.csv", "text/csv")
+    st.download_button("Descargar serie (CSV)", csv_descarga(s, index=False, encoding="utf-8"), f"niveles_{pozo}.csv", "text/csv")
 
 
 def mostrar_cargar_datos_campo() -> None:
@@ -228,7 +229,7 @@ def mostrar_fq_sede(territorio: str) -> None:
     if not dud.empty:
         st.caption("Valores dudosos excluidos de los cálculos: "
                    + ", ".join(f"{r.parametro} ({r.fecha})" for r in dud.itertuples()))
-    st.download_button("Descargar resultados (CSV)", largo.to_csv(index=False).encode("utf-8"),
+    st.download_button("Descargar resultados (CSV)", csv_descarga(largo, index=False, encoding="utf-8"),
                        f"fq_{territorio}.csv", "text/csv")
 
 
@@ -331,4 +332,4 @@ def mostrar_fq_bogota() -> None:
         pot = d[d.matriz == "POTABLE"]
         st.dataframe(pot.pivot_table(index=["parametro", "unidad"], columns=["muestra", "punto"], values="valor", aggfunc="first"),
                      width="stretch")
-    st.download_button("Descargar resultados (CSV)", d.to_csv(index=False).encode("utf-8"), "fq_bogota_campus.csv", "text/csv")
+    st.download_button("Descargar resultados (CSV)", csv_descarga(d, index=False, encoding="utf-8"), "fq_bogota_campus.csv", "text/csv")

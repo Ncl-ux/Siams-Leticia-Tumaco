@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from .descargas import csv_descarga
 from .graficos import figura_serie_grace as _figura
 
 CARPETA_DATOS = Path(__file__).resolve().parent.parent / "data/processed/grace/leticia"
@@ -245,7 +246,7 @@ def _meses_comunes_normalizados(
 def _descargar(df: pd.DataFrame, archivo: str, etiqueta: str, clave: str) -> None:
     st.download_button(
         etiqueta,
-        data=df.to_csv(index=False).encode("utf-8-sig"),
+        data=csv_descarga(df, index=False),
         file_name=archivo,
         mime="text/csv",
         key=clave,

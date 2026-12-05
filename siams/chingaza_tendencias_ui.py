@@ -5,6 +5,7 @@ import math
 import pandas as pd
 
 import streamlit as st
+from .descargas import csv_descarga
 
 
 
@@ -184,7 +185,7 @@ def mostrar_tendencias_satelitales():
         mostrar_resultados_tendencia(mann_kendall(y), pendiente_sen(x,y), mann_kendall_hamed_rao(x,y),x,unidad)
     else:
         st.info('Se requieren al menos 10 años completos para evaluar tendencias.')
-    st.download_button('Descargar serie anual analizada',anual.assign(fuente_variable=nombre,unidad=unidad).to_csv(index=False).encode('utf-8-sig'),'chingaza_tendencia_satelital_anual.csv','text/csv',key='ch_tend_sat_desc')
+    st.download_button('Descargar serie anual analizada',csv_descarga(anual.assign(fuente_variable=nombre, unidad=unidad), index=False),'chingaza_tendencia_satelital_anual.csv','text/csv',key='ch_tend_sat_desc')
 
 
 def _snht_mensual(s, referencia=None):

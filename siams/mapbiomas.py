@@ -13,6 +13,7 @@ import tempfile
 import re
 
 import streamlit as st
+from .descargas import csv_descarga
 import streamlit.components.v1 as components
 import pandas as pd
 import plotly.express as px
@@ -668,7 +669,7 @@ def mostrar_analisis_natural_antropico(nombre_territorio: str, codigo: str) -> N
             )
             st.download_button(
                 "Descargar comparación CSV",
-                data=comparacion.to_csv(index=False).encode("utf-8-sig"),
+                data=csv_descarga(comparacion, index=False),
                 file_name=f"MapBiomas_AntNat_Cambios_{codigo}_{inicio}_{fin}.csv",
                 mime="text/csv", key=f"{clave}_desc_comparacion",
             )
@@ -681,7 +682,7 @@ def mostrar_analisis_natural_antropico(nombre_territorio: str, codigo: str) -> N
         )
         st.download_button(
             "Descargar serie Natural/Antrópica",
-            data=datos.rename(columns={"Valor": etiqueta_superficie}).to_csv(index=False).encode("utf-8-sig"),
+            data=csv_descarga(datos.rename(columns={'Valor': etiqueta_superficie}), index=False),
             file_name=f"MapBiomas_AntNat_Serie_{codigo}.csv",
             mime="text/csv", key=f"{clave}_desc_serie",
         )
@@ -950,7 +951,7 @@ def mostrar_analisis_coberturas_nivel(nombre_territorio: str, codigo: str, nivel
             else:
                 st.info("Las superficies no presentan cambios entre los años elegidos.")
             st.caption("Cambio (%) = 100 × (área final − área inicial) / área inicial. Si se pasa de cero a un área positiva, el porcentaje queda sin definir. El cambio neto no identifica qué clases se transformaron en otras.")
-            st.download_button("Descargar comparación CSV", data=cambio.to_csv(index=False).encode("utf-8-sig"), file_name=f"Cambios_cobertura_{codigo}_{inicial}_{final}.csv", mime="text/csv", key=f"{clave}_descarga_cambios")
+            st.download_button("Descargar comparación CSV", data=csv_descarga(cambio, index=False), file_name=f"Cambios_cobertura_{codigo}_{inicial}_{final}.csv", mime="text/csv", key=f"{clave}_descarga_cambios")
     with t_datos:
         st.write(f"**Serie histórica:** {ruta_serie.name}")
         if ruta_anual:

@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from .descargas import csv_descarga
 
 from .graficos import estilo_serie_publica as _grafico
 from .grace_datos import RAIZ, DATOS_PUBLICOS, cargar, leer_csv_seguro
@@ -312,7 +313,7 @@ def _grace_rio() -> None:
                    'El conteo de meses con río durante agosto–octubre se muestra en la tabla.')
         with st.expander('Tabla anual, meses disponibles y descarga'):
             st.dataframe(tabla,width='stretch',hide_index=True)
-            st.download_button('Descargar mínimos anuales',tabla.to_csv(index=False).encode('utf-8-sig'),
+            st.download_button('Descargar mínimos anuales',csv_descarga(tabla, index=False),
                                'siams_leticia_minimos_grace_rio.csv','text/csv',
                                key='leticia_public_descarga_minimos')
     st.markdown('#### Estaciones IDEAM Leticia y ANA Tabatinga')
@@ -391,7 +392,7 @@ def _lluvia() -> None:
                           'POD':r['POD'],'FAR':r['FAR'],'CSI':r['CSI']})
         t=pd.DataFrame(filas)
         st.dataframe(t,width='stretch',hide_index=True)
-        st.download_button('Descargar validación diaria (resumen)',t.to_csv(index=False).encode('utf-8-sig'),
+        st.download_button('Descargar validación diaria (resumen)',csv_descarga(t, index=False),
                            'SIAMS_leticia_validacion_diaria.csv','text/csv',
                            key='leticia_public_descarga_val')
     st.markdown('#### Régimen medio mensual satelital')

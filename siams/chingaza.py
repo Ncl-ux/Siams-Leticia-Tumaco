@@ -7,6 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 import streamlit as st
+from .descargas import csv_descarga
 
 from .chingaza_datos import BASE, NASA_COLUMNAS, referencia, leer_eaab, leer_nasa, climatologia_nasa, anual_completo
 
@@ -132,7 +133,7 @@ def observaciones(variable=None, tendencias=False):
 
             fig=go.Figure(go.Scatter(x=exc,y=q,mode='lines')); fig.update_layout(title='Curva de duración de caudales medios mensuales',xaxis_title='Excedencia (%)',yaxis_title='m³/s'); st.plotly_chart(fig,width='stretch'); st.caption('No equivale a una curva de duración diaria.')
 
-        st.download_button('Descargar serie mensual seleccionada',s.to_csv(index=False,date_format='%Y-%m-%d').encode('utf-8-sig'),f'eaab_{cod}_mensual.csv','text/csv',key=f'chingaza_descarga_{variable}')
+        st.download_button('Descargar serie mensual seleccionada',csv_descarga(s, index=False, date_format='%Y-%m-%d'),f'eaab_{cod}_mensual.csv','text/csv',key=f'chingaza_descarga_{variable}')
 
 
 
@@ -152,7 +153,7 @@ def clima():
 
         else:
 
-            col=st.selectbox('Variable NASA POWER',list(NASA_COLUMNAS),format_func=lambda x:NASA_COLUMNAS[x],key='chingaza_nasa_var'); st.line_chart(d.set_index('fecha')[col],y_label=NASA_COLUMNAS[col]); st.dataframe(climatologia_nasa(),hide_index=True,width='stretch'); st.download_button('Descargar NASA POWER mensual',d.to_csv(index=False,date_format='%Y-%m-%d').encode('utf-8-sig'),'nasa_power_chingaza_mensual.csv','text/csv')
+            col=st.selectbox('Variable NASA POWER',list(NASA_COLUMNAS),format_func=lambda x:NASA_COLUMNAS[x],key='chingaza_nasa_var'); st.line_chart(d.set_index('fecha')[col],y_label=NASA_COLUMNAS[col]); st.dataframe(climatologia_nasa(),hide_index=True,width='stretch'); st.download_button('Descargar NASA POWER mensual',csv_descarga(d, index=False, date_format='%Y-%m-%d'),'nasa_power_chingaza_mensual.csv','text/csv')
 
     with tab2: mostrar_precipitacion_satelital('Chingaza')
 
@@ -445,7 +446,7 @@ def isotopos_chingaza():
 
         st.dataframe(w[['periodo','totalizador','estacion','d18O','d2H','exceso_deuterio']].rename(columns=labels),hide_index=True,width='stretch')
 
-        st.download_button('Descargar datos mensuales seleccionados (CSV)',w.to_csv(index=False).encode('utf-8-sig'),'chingaza_isotopos_lluvia_mensual.csv','text/csv',key='chingaza_iso_descarga')
+        st.download_button('Descargar datos mensuales seleccionados (CSV)',csv_descarga(w, index=False),'chingaza_isotopos_lluvia_mensual.csv','text/csv',key='chingaza_iso_descarga')
 
     with metodologia:
 
@@ -526,5 +527,5 @@ def mostrar_comparacion_precipitacion():
     with st.expander('Alcance metodológico'):
         st.markdown('**NSE:** 1 − Σ(sim−obs)² / Σ(obs−media obs)². **KGE 2009:** 1 − √[(r−1)² + (σsim/σobs−1)² + (μsim/μobs−1)²]. No se calculan POD ni FAR de eventos diarios a partir de totales mensuales. La validación espacial requiere extraer cada producto en la ubicación de la estación y considerar su resolución y representatividad.')
     datos=tabla.dropna(how='all').rename_axis('fecha').reset_index().assign(estacion=cod,fuente_observada=fuente,lat_referencia=ref['lat'],lon_referencia=ref['lon'])
-    st.download_button('Descargar comparación mensual',datos.to_csv(index=False,date_format='%Y-%m').encode('utf-8-sig'),'chingaza_comparacion_mensual.csv','text/csv',key='ch_val_desc')
-    st.download_button('Descargar métricas',met.assign(estacion=cod,fuente_observada=fuente,soporte='comun' if comun else 'pares').to_csv(index=False).encode('utf-8-sig'),'chingaza_metricas_precipitacion.csv','text/csv',key='ch_val_metricas')
+    st.download_button('Descargar comparación mensual',csv_descarga(datos, index=False, date_format='%Y-%m'),'chingaza_comparacion_mensual.csv','text/csv',key='ch_val_desc')
+    st.download_button('Descargar métricas',csv_descarga(met.assign(estacion=cod, fuente_observada=fuente, soporte='comun' if comun else 'pares'), index=False),'chingaza_metricas_precipitacion.csv','text/csv',key='ch_val_metricas')

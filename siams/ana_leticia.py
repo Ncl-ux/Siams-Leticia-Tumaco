@@ -2,6 +2,7 @@
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from .descargas import csv_descarga
 from .ana_leticia_datos import cargar_series, resumen, mensual, comparar, PERIODOS, periodo_consulta
 from .ideam_leticia import _css, _metrica
 from .graficos import estilo_serie_publica as _grafico
@@ -15,7 +16,7 @@ def _plot(fig, eje, key):
 
 
 def _descarga(df, etiqueta, nombre):
-    st.download_button(etiqueta, df.to_csv().encode('utf-8-sig'), nombre, 'text/csv', key=nombre)
+    st.download_button(etiqueta, csv_descarga(df, index=True), nombre, 'text/csv', key=nombre)
 
 
 def mostrar_ana_leticia():
