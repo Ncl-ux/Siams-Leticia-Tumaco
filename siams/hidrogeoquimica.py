@@ -5,8 +5,6 @@ publicables según autorización comunicada por los responsables del proyecto.
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
 import math
 import pandas as pd
 import numpy as np
@@ -17,8 +15,9 @@ from .descargas import csv_descarga
 
 from .graficos import estilo_hidrogeoquimica as _leyenda
 from . import hidrogeoquimica_nucleo as hq
+from .hidrogeoquimica_diagramas import coordenadas_piper, coordenadas_stiff, valores_gibbs
 from .hidrogeoquimica_datos import (
-    BASE, ROOT, RECURSOS, NOMBRES, UNIDADES, IONICOS_REQUERIDOS,
+    BASE, RECURSOS, NOMBRES, UNIDADES, IONICOS_REQUERIDOS,
     analizar, detalle_irca, leer_carga, normalizar_base, parametros_de,
     preparar_manual,
 )
@@ -142,13 +141,7 @@ def _piper(iones):
         fig.add_trace(go.Scatter(x=[x for x,y in poly],y=[y for x,y in poly],mode="lines",
                                  line=dict(color=GRIS,width=1.4),showlegend=False,hoverinfo="skip"))
     for i, r in enumerate(iones.itertuples()):
-        sc=r.Ca+r.Mg+r.NaK; sa=r.HCO3+r.Cl+r.SO4
-        if sc<=0 or sa<=0:continue
-        pc=(r.NaK/sc+r.Mg/sc/2,r.Mg/sc*H)
-        pa=(off+r.Cl/sa+r.SO4/sa/2,r.SO4/sa*H)
-        t2=(pa[0]-pc[0])-(pa[1]-pc[1])/(2*H)
-        t1=t2+(pa[1]-pc[1])/H
-        pdia=(pc[0]+.5*t1,pc[1]+H*t1)
+        pc, pa, pdia = coordenadas_piper(r.Ca, r.Mg, r.NaK, r.HCO3, r.Cl, r.SO4, off)
         c=PALETA[i%len(PALETA)]
         fig.add_trace(go.Scatter(x=[pc[0],pa[0],pdia[0]],y=[pc[1],pa[1],pdia[1]],
                                  mode="markers",marker=dict(size=10,color=c,symbol=["circle","square","diamond"]),
@@ -163,54 +156,42 @@ def _piper(iones):
     return fig
 
 
-def _stiff(r):
+def _stiff(r, limite=None):
     fig=go.Figure()
     # Stiff: cationes a la izquierda, aniones a la derecha en meq/L.
-    xl=[-r.NaK,-r.Ca,-r.Mg]; xr=[r.Cl,r.HCO3,r.SO4]; ys=[2,1,0]
-    fig.add_trace(go.Scatter(x=xl+xr[::-1]+[xl[0]],y=ys+ys[::-1]+[ys[0]],
+    x, y = coordenadas_stiff(r.Ca, r.Mg, r.NaK, r.HCO3, r.Cl, r.SO4)
+    fig.add_trace(go.Scatter(x=x,y=y,
                              fill="toself",mode="lines+markers",line=dict(color=VERDE,width=2),
                              fillcolor="rgba(20,108,92,0.19)",showlegend=False,
                              hovertemplate="%{x:.3f} meq/L<extra></extra>"))
     fig.add_vline(x=0,line_dash="dash",line_color=GRIS)
     _leyenda(fig,"Stiff · informe "+r.informe+" ("+r.origen_nak+")","Cationes ← meq/L → Aniones","",400)
-    lim=max([abs(x) for x in xl+xr])*1.25
+    lim=max(abs(v) for v in x)*1.25 if limite is None else limite
+    lim = lim if lim > 0 else 1
     fig.update_xaxes(range=[-lim,lim]); fig.update_yaxes(tickvals=[2,1,0],ticktext=["Na+K / Cl+NO3+F","Ca / HCO3+CO3","Mg / SO4"],range=[-.3,2.3])
     return fig
 
 
-def _gibbs(df, iones, alternativo):
+def _gibbs(df, iones, alternativo, regla_ld):
     fig=make_subplots(rows=1,cols=2,subplot_titles=["Catiónico: (Na+K)/(Na+K+Ca)","Aniónico: Cl/(Cl+HCO₃)"])
-    env=ROOT / "data/processed/hidrogeoquimica" / "gibbs_envelope.json"
-    if not env.is_file():
-        env=ROOT / "Datos_Hidrogeoquimica" / "gibbs_envelope.json"
-    if env.is_file():
-        envolvente=json.loads(env.read_text(encoding="utf-8"))
-        for col,clave in [(1,"cation"),(2,"anion")]:
-            for segmento in envolvente.get(clave,[]):
-                fig.add_trace(go.Scatter(x=[p[0] for p in segmento],y=[p[1] for p in segmento],
-                                         mode="lines",line=dict(color=GRIS,dash="dot",width=1),
-                                         showlegend=False,hoverinfo="skip"),row=1,col=col)
+    # La envolvente histórica no se superpone hasta validar su base de unidades.
     cuentas=0
     for j, r in enumerate(iones.itertuples()):
         m=df[df.id_muestra == r.id_muestra]
         p=parametros_de(m,nitratos_en_no3=alternativo)
-        if not {"solidos_totales","sst"}.issubset(p):continue
-        solidos=hq.valor_calculo(*p["solidos_totales"])-hq.valor_calculo(*p["sst"])
-        if solidos<=0: continue
         try:
-            ion=p["cloruros"][1]/hq.peq("Cl")
-            alc=r.HCO3
-            cat=r.NaK/(r.NaK+r.Ca/2) if r.NaK+r.Ca/2>0 else float("nan")
-            an=ion/(ion+alc) if ion+alc>0 else float("nan")
+            valores = valores_gibbs(p, hq.balance(p, regla_ld), regla_ld)
+            if valores is None: continue
+            cat, an, solidos = valores
             for col,x in [(1,cat),(2,an)]:
                 if math.isfinite(x):
                     fig.add_trace(go.Scatter(x=[x],y=[solidos],mode="markers",name=f"{r.informe} ({r.origen_nak})",
                                              marker=dict(color=PALETA[j%len(PALETA)],size=10),
                                              showlegend=(col==1),hovertemplate=r.informe+"<br>SDT≈%{y:.2f} mg/L<extra></extra>"),row=1,col=col)
                     cuentas+=1
-        except (TypeError,ValueError,ZeroDivisionError): continue
-    _leyenda(fig,"Gibbs · clasificación orientativa (SDT≈ST−SST)","Razón molar (aprox.)","SDT (mg/L)",450)
-    fig.update_xaxes(range=[0,1]);fig.update_yaxes(type="log",range=[0,5])
+        except (TypeError,ValueError,ZeroDivisionError,OverflowError): continue
+    _leyenda(fig,"Gibbs · razones molares exploratorias (SDT≈ST−SST)","Razón molar (aprox.)","SDT (mg/L)",450)
+    fig.update_xaxes(range=[0,1]);fig.update_yaxes(type="log")
     return fig, cuentas
 
 
@@ -495,7 +476,9 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
                 "del grupo representado. Su contorno ayuda a comparar muestras."
             )
             inf=st.selectbox("Muestra para el diagrama Stiff",iones.id_muestra.tolist(),key="siams_fq_stiff")
-            st.plotly_chart(_stiff(iones.loc[iones.id_muestra==inf].iloc[0]),width="stretch")
+            limite_stiff = 1.25 * float(iones[["Ca", "Mg", "NaK", "HCO3", "Cl", "SO4"]].max().max())
+            st.caption("Escala horizontal común para las muestras seleccionadas (meq/L).")
+            st.plotly_chart(_stiff(iones.loc[iones.id_muestra==inf].iloc[0], limite_stiff),width="stretch")
             st.markdown(
                 "**Gibbs · cómo leerlo:** compara proporciones de algunos iones "
                 "con una estimación de sólidos disueltos. Se usa para explorar "
@@ -503,9 +486,10 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
                 "no para demostrar una causa. En estos datos el contenido "
                 "disuelto es aproximado (sólidos totales menos suspendidos)."
             )
-            g,cuenta=_gibbs(df,iones,alternativo)
+            st.caption("Variante molar con Na+K; no se muestran envolventes históricas hasta validar sus unidades y procedencia. Se aplica la regla LD seleccionada a los sólidos y los iones.")
+            g,cuenta=_gibbs(df,iones,alternativo,regla_ld)
             if cuenta: st.plotly_chart(g,width="stretch")
-            else: st.info("No hay sólidos totales y suspendidos suficientes para Gibbs.")
+            else: st.info("No hay muestras con SDT aproximado positivo y razones iónicas calculables para Gibbs.")
     with tabs[3]:
         st.markdown(
             "**¿Ha cambiado el agua con el tiempo?** Selecciona un parámetro "
