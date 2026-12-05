@@ -167,6 +167,7 @@ def analizar(df: pd.DataFrame, *, nitratos_en_no3: bool = False, regla_ld: str =
             resumen.update(irca=float("nan"), irca_max=float("nan"), nivel="Sin información", puntos_analizados=0.)
         resumen.update(hco3_mg=float("nan"), co3_mg=float("nan"),
                        error_balance_pct=float("nan"), nak_inferido_meq=float("nan"),
+                       nak_usado_meq=float("nan"), origen_nak="no_calculado",
                        CE_estimada=float("nan"), CE_medida=float("nan"))
         if "ph" in p and "alcalinidad" in p:
             try:
@@ -181,7 +182,8 @@ def analizar(df: pd.DataFrame, *, nitratos_en_no3: bool = False, regla_ld: str =
             try:
                 b = hq.balance(p, regla_ld)
                 resumen.update(error_balance_pct=b["error_pct"],
-                               nak_inferido_meq=b["nak_dif_meq"], CE_estimada=b["ce_estimada"])
+                               nak_inferido_meq=b["nak_dif_meq"], nak_usado_meq=b["nak_usado_meq"],
+                               origen_nak=b["origen_nak"], CE_estimada=b["ce_estimada"])
             except (ValueError, OverflowError, ZeroDivisionError):
                 logger.warning("M3: no se pudo calcular balance iónico de la muestra %s", id_muestra, exc_info=True)
                 resumen["banderas"] = "; ".join(filter(None, (resumen["banderas"], "Balance iónico no calculable")))
