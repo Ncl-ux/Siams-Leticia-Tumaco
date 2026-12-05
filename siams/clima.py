@@ -27,6 +27,7 @@ except ImportError:
     xr = None
 
 from .catalogo import MESES
+from .cache_archivos import leer_hojas_excel, version_archivo
 
 logger = logging.getLogger(__name__)
 from .utilidades import CARPETA_DATOS_HIDRO, CARPETA_PROYECTO, buscar_excel_climatico, normalizar_etiqueta
@@ -172,14 +173,11 @@ def _columna_nasa(df: pd.DataFrame, opciones: tuple[str, ...], hoja: str) -> str
     )
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=32)
 def _leer_nasa_climatologia_a2a3(ruta: str, version_archivo: tuple[int, int], tumaco_ideam: bool = False):
     """Carga regímenes antiguos/A2-A3; no transforma valores numéricos."""
-    p = pd.read_excel(ruta, sheet_name="Regimen_P")
-    t = pd.read_excel(ruta, sheet_name="Regimen_T")
-    hr = pd.read_excel(ruta, sheet_name="Regimen_HR")
-    clim = pd.read_excel(ruta, sheet_name="Climatologia_mensual")
-    indicadores_df = pd.read_excel(ruta, sheet_name="Indicadores")
+    hojas = leer_hojas_excel(ruta, ("Regimen_P", "Regimen_T", "Regimen_HR", "Climatologia_mensual", "Indicadores"))
+    p, t, hr, clim, indicadores_df = hojas.values()
 
     col_p = _columna_nasa(p, (
         "precipitacion_media_mensual_multianual_mm_mes",
@@ -246,15 +244,13 @@ def _leer_nasa_climatologia_a2a3(ruta: str, version_archivo: tuple[int, int], tu
 def cargar_clima_leticia(ruta_texto: str):
     """Lector compatible con los productos NASA POWER antiguos y A2/A3."""
     archivo = Path(ruta_texto)
-    st_archivo = archivo.stat()
-    return _leer_nasa_climatologia_a2a3(str(archivo), (st_archivo.st_mtime_ns, st_archivo.st_size))
+    return _leer_nasa_climatologia_a2a3(str(archivo), version_archivo(archivo))
 
 
 def cargar_nasa_tumaco(ruta_texto: str):
     """Lector compatible NASA POWER + IDEAM para Tumaco y Arauca."""
     archivo = Path(ruta_texto)
-    st_archivo = archivo.stat()
-    return _leer_nasa_climatologia_a2a3(str(archivo), (st_archivo.st_mtime_ns, st_archivo.st_size), True)
+    return _leer_nasa_climatologia_a2a3(str(archivo), version_archivo(archivo), True)
 
 ARCHIVO_NASA_TUMACO = encontrar_archivo_excel(
     prefijos=["NASA_POWER_TUMACO"],
@@ -433,12 +429,15 @@ def archivo_nasa_territorio(nombre_territorio: str):
         return ARCHIVO_NASA_TUMACO
     return ARCHIVOS_CLIMA_NASA.get(nombre_territorio)
 
-@st.cache_data(show_spinner=False)
 def cargar_ideam_tumaco(ruta_texto: str):
     """Lee climatología, fuentes y control de calidad del archivo IDEAM de Tumaco."""
-    ruta = Path(ruta_texto)
+    return _cargar_ideam_tumaco(str(ruta_texto), version_archivo(ruta_texto))
 
-    clim = pd.read_excel(ruta, sheet_name="Climatologia").rename(columns={
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _cargar_ideam_tumaco(ruta_texto: str, version: tuple[int, int]):
+    hojas = leer_hojas_excel(ruta_texto, ("Climatologia", "Indicadores", "Control_faltantes", "Fuentes"))
+    clim = hojas["Climatologia"].rename(columns={
         "Precipitacion_media_mensual": "Precipitación IDEAM (mm)",
         "Temperatura_media": "Temperatura media IDEAM (°C)",
         "Temperatura_maxima": "Temperatura máxima IDEAM (°C)",
@@ -457,9 +456,9 @@ def cargar_ideam_tumaco(ruta_texto: str):
     clim["Mes"] = clim["mes"].map(dict(enumerate(MESES, start=1)))
     clim = clim.drop(columns="mes")
 
-    indicadores_df = pd.read_excel(ruta, sheet_name="Indicadores")
-    control = pd.read_excel(ruta, sheet_name="Control_faltantes")
-    fuentes = pd.read_excel(ruta, sheet_name="Fuentes")
+    indicadores_df = hojas["Indicadores"]
+    control = hojas["Control_faltantes"]
+    fuentes = hojas["Fuentes"]
 
     indicadores = dict(zip(
         indicadores_df["Indicador"].astype(str),

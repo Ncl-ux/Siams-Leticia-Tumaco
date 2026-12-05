@@ -27,6 +27,7 @@ except ImportError:
 
 from .utilidades import _fechas_desde_dataframe, normalizar_etiqueta
 from .estadistica import agregar_serie_anual, mann_kendall, pendiente_sen
+from .cache_archivos import version_archivo as _version_archivo
 
 VARIABLES_TENDENCIA = {
     "Precipitación": {
@@ -97,8 +98,18 @@ def _buscar_columna_variable(df: pd.DataFrame, aliases) -> str | None:
                 return original
     return None
 
-@st.cache_data(show_spinner=False)
 def extraer_series_historicas_excel(ruta_texto: str, version_archivo=None):
+    """Mantiene la API anterior y comprueba la versión real antes de usar caché."""
+    ruta = Path(ruta_texto)
+    try:
+        version = _version_archivo(ruta)
+    except FileNotFoundError:
+        return {}
+    return _extraer_series_historicas_excel(str(ruta), version, version_archivo)
+
+
+@st.cache_data(show_spinner=False, max_entries=32)
+def _extraer_series_historicas_excel(ruta_texto: str, version, version_externa=None):
     """
     Busca automáticamente series históricas dentro de un Excel procesado.
 
@@ -111,48 +122,47 @@ def extraer_series_historicas_excel(ruta_texto: str, version_archivo=None):
         return {}
 
     resultados = {}
-    xls = pd.ExcelFile(ruta)
     excluir = ("regimen", "climatologia", "indicador", "control", "fuente", "resumen")
-
-    for hoja in xls.sheet_names:
-        hoja_norm = normalizar_etiqueta(hoja)
-        if any(token in hoja_norm for token in excluir):
-            continue
-        try:
-            df = pd.read_excel(ruta, sheet_name=hoja)
-        except Exception:
-            continue
-        if df.empty or len(df.columns) < 2:
-            continue
-
-        fechas = _fechas_desde_dataframe(df)
-        if fechas is None:
-            continue
-        fechas = pd.Series(fechas, index=df.index)
-        validas = fechas.notna()
-        if validas.sum() < 20:
-            continue
-        if fechas[validas].dt.year.nunique() < 3:
-            continue
-
-        for nombre, cfg in VARIABLES_TENDENCIA.items():
-            columna = _buscar_columna_variable(df, cfg["aliases"])
-            if columna is None:
+    with pd.ExcelFile(ruta) as xls:
+        for hoja in xls.sheet_names:
+            hoja_norm = normalizar_etiqueta(hoja)
+            if any(token in hoja_norm for token in excluir):
                 continue
-            valores = pd.to_numeric(df[columna], errors="coerce")
-            serie = pd.DataFrame({"Fecha": fechas, "Valor": valores}).dropna()
-            serie = serie.sort_values("Fecha").drop_duplicates(subset=["Fecha"], keep="last")
-            if len(serie) < 20 or serie["Fecha"].dt.year.nunique() < 3:
+            try:
+                df = xls.parse(sheet_name=hoja)
+            except Exception:
+                continue
+            if df.empty or len(df.columns) < 2:
                 continue
 
-            actual = resultados.get(nombre)
-            if actual is None or len(serie) > len(actual["serie"]):
-                resultados[nombre] = {
-                    "serie": serie.reset_index(drop=True),
-                    "unidad": cfg["unidad"],
-                    "agregacion": cfg["agregacion"],
-                    "hoja": hoja,
-                }
+            fechas = _fechas_desde_dataframe(df)
+            if fechas is None:
+                continue
+            fechas = pd.Series(fechas, index=df.index)
+            validas = fechas.notna()
+            if validas.sum() < 20:
+                continue
+            if fechas[validas].dt.year.nunique() < 3:
+                continue
+
+            for nombre, cfg in VARIABLES_TENDENCIA.items():
+                columna = _buscar_columna_variable(df, cfg["aliases"])
+                if columna is None:
+                    continue
+                valores = pd.to_numeric(df[columna], errors="coerce")
+                serie = pd.DataFrame({"Fecha": fechas, "Valor": valores}).dropna()
+                serie = serie.sort_values("Fecha").drop_duplicates(subset=["Fecha"], keep="last")
+                if len(serie) < 20 or serie["Fecha"].dt.year.nunique() < 3:
+                    continue
+
+                actual = resultados.get(nombre)
+                if actual is None or len(serie) > len(actual["serie"]):
+                    resultados[nombre] = {
+                        "serie": serie.reset_index(drop=True),
+                        "unidad": cfg["unidad"],
+                        "agregacion": cfg["agregacion"],
+                        "hoja": hoja,
+                    }
     return resultados
 
 

@@ -26,6 +26,7 @@ except ImportError:
     xr = None
 
 from .catalogo import MESES
+from .cache_archivos import version_archivo
 
 def encontrar_archivo_gws():
     """Localiza el NetCDF de anomalías de almacenamiento subterráneo."""
@@ -58,9 +59,14 @@ def encontrar_archivo_gws():
 
 ARCHIVO_GWS = encontrar_archivo_gws()
 
-@st.cache_resource(show_spinner=False)
 def cargar_dataset_gws(ruta_texto: str):
-    """Carga el NetCDF completo en memoria para evitar dejar el archivo abierto."""
+    """Carga la versión actual del NetCDF sin dejar el archivo abierto."""
+    return _cargar_dataset_gws(str(ruta_texto), version_archivo(ruta_texto))
+
+
+@st.cache_resource(show_spinner=False, max_entries=2)
+def _cargar_dataset_gws(ruta_texto: str, version: tuple[int, int]):
+    """Recurso compartido de solo lectura por convención; no modificar en la UI."""
     if xr is None:
         raise ImportError("Falta instalar xarray y un motor NetCDF (netCDF4 o h5netcdf).")
     with xr.open_dataset(ruta_texto) as ds:
@@ -78,8 +84,13 @@ def distancia_haversine_km(lat1, lon1, lat2, lon2):
     a = np.sin(dlat / 2.0) ** 2 + np.cos(lat1r) * np.cos(lat2r) * np.sin(dlon / 2.0) ** 2
     return 2.0 * radio * np.arcsin(np.sqrt(a))
 
-@st.cache_data(show_spinner=False)
 def extraer_gws_territorio(ruta_texto: str, lat_obj: float, lon_obj: float, radio_max_km: float = 120.0):
+    """Invalida también la serie extraída cuando se reemplaza el NetCDF."""
+    return _extraer_gws_territorio(str(ruta_texto), lat_obj, lon_obj, radio_max_km, version_archivo(ruta_texto))
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _extraer_gws_territorio(ruta_texto: str, lat_obj: float, lon_obj: float, radio_max_km: float, version: tuple[int, int]):
     """
     Extrae la serie del píxel válido más cercano.
 
@@ -89,7 +100,7 @@ def extraer_gws_territorio(ruta_texto: str, lat_obj: float, lon_obj: float, radi
     if xr is None or np is None:
         raise ImportError("Faltan dependencias para leer el NetCDF.")
 
-    ds = cargar_dataset_gws(ruta_texto)
+    ds = _cargar_dataset_gws(ruta_texto, version)
     if "GWS_anom" not in ds.data_vars:
         raise KeyError("El NetCDF no contiene la variable GWS_anom.")
 
