@@ -61,3 +61,48 @@ def test_informe_parcial_y_completo(tmp_path):
     assert informe['completo_en_alcance']
     assert informe['resumen'] == {'OK': 1, 'REVISAR': 0, 'ERROR': 0, 'NO_EVALUADA': 1}
     assert ruta.is_file()
+
+
+def test_detalle_avisos_solo_con_opcion_explicita():
+    at = SimpleNamespace(exception=[], error=[], warning=[SimpleNamespace(value='Falta archivo')])
+    assert 'texto_avisos' not in diagnosticar(at)
+    assert diagnosticar(at, True)['texto_avisos'] == ['Falta archivo']
+    assert diagnosticar(at, True)['estado'] == 'REVISAR'
+
+
+def test_revision_selectiva():
+    from scripts.validar_siams_r10 import plan_de_revision
+    plan = [('X', 'G', ['a', 'b', 'c']), ('Y', 'G', ['a'])]
+    filas = [dict(territorio='X', grupo='G', seccion=s, estado=e)
+             for s, e in [('a', 'OK'), ('b', 'REVISAR'), ('c', 'ERROR')]]
+    informe = dict(resultados=filas, completo_en_alcance=True, rutas_previstas=3, rutas_registradas=3)
+    assert plan_de_revision(plan, informe) == [('X', 'G', ['b'])]
+    filas[1]['estado'] = 'OK'
+    assert plan_de_revision(plan, informe) == []
+
+
+def test_revision_rechaza_informe_incompleto_duplicado_o_ruta_desconocida():
+    import pytest
+    from scripts.validar_siams_r10 import plan_de_revision
+    plan = [('X', 'G', ['a'])]
+    fila = dict(territorio='X', grupo='G', seccion='a', estado='REVISAR')
+    informe = dict(resultados=[fila], completo_en_alcance=False, rutas_previstas=1, rutas_registradas=1)
+    with pytest.raises(ValueError, match='completo'):
+        plan_de_revision(plan, informe)
+    informe.update(completo_en_alcance=True, resultados=[fila, fila], rutas_previstas=2, rutas_registradas=2)
+    with pytest.raises(ValueError, match='duplicadas'):
+        plan_de_revision(plan, informe)
+    informe.update(resultados=[dict(fila, seccion='desconocida')], rutas_previstas=1, rutas_registradas=1)
+    with pytest.raises(ValueError, match='no existen'):
+        plan_de_revision(plan, informe)
+
+
+def test_revision_no_sobrescribe_original(tmp_path):
+    import pytest
+    from scripts.validar_siams_r10 import main
+    origen = tmp_path / 'original.json'
+    origen.write_text('{}', encoding='utf-8')
+    with pytest.raises(SystemExit) as exc:
+        main(['--revisar-informe', str(origen), '--salida', str(origen)])
+    assert exc.value.code == 2
+    assert origen.read_text(encoding='utf-8') == '{}'

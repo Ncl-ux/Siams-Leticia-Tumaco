@@ -69,3 +69,13 @@ La rama de producción recibe commits automáticos los lunes. Antes de publicar,
 ## 5. Criterio de cierre
 
 Pruebas automáticas aprobadas; auditoría funcional sin errores inexplicados; revisión visual; documentación de faltantes internos; validación científica pendiente resuelta o explícitamente delimitada; aprobación de publicación. No se presupone que las 211 rutas contengan datos ni que una versión candidata sea una versión oficial.
+
+## 6. R10.1 — Diagnóstico selectivo de avisos
+
+Para conservar el informe completo y repetir únicamente las rutas clasificadas como REVISAR:
+
+```powershell
+python scripts/validar_siams_r10.py --revisar-informe .\_auditoria_siams\r10_validacion.json --detalle-avisos
+```
+
+El resultado se escribe en `_auditoria_siams/r10_1_avisos.json`. No sustituye el informe de origen ni constituye una nueva auditoría completa. El filtro no repite ERROR ni NO_EVALUADA: estos estados requieren diagnóstico separado. El informe incluye el commit de origen, el commit actual y el texto de `st.warning` cuando se solicita explícitamente. No recoge avisos de consola, excepciones completas, textos de `st.error`, tablas ni descargas. Revisar los textos localmente y retirar cualquier información privada antes de compartir; no subir el JSON a Git. La clasificación original se conserva, incluso si un aviso es legítimo por ausencia de datos.

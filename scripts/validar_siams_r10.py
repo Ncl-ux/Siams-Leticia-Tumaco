@@ -15,6 +15,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 INFORME = RAIZ / '_auditoria_siams' / 'r10_validacion.json'
+INFORME_DETALLE = RAIZ / '_auditoria_siams' / 'r10_1_avisos.json'
 
 
 def construir_plan(territorios, grupos, opciones, rapido=False):
@@ -28,16 +29,42 @@ def construir_plan(territorios, grupos, opciones, rapido=False):
     return plan
 
 
-def diagnosticar(at):
-    # No guardar textos de avisos, tablas, descargas ni datos de campo.
+def plan_de_revision(plan, informe):
+    """Selecciona solo REVISAR del informe anterior, sin inventar rutas."""
+    filas = informe['resultados']
+    if (not informe.get('completo_en_alcance') or
+            len(filas) != informe['rutas_previstas'] or
+            len(filas) != informe['rutas_registradas']):
+        raise ValueError('El informe de origen no está completo en su alcance')
+    disponibles = {(t, g, s) for t, g, rutas in plan for s in rutas}
+    vistas = set()
+    pendientes = set()
+    for fila in filas:
+        clave = (fila['territorio'], fila['grupo'], fila['seccion'])
+        if clave in vistas:
+            raise ValueError('El informe contiene rutas duplicadas')
+        if clave not in disponibles:
+            raise ValueError('El informe contiene rutas que no existen en el menú actual')
+        vistas.add(clave)
+        if fila['estado'] == 'REVISAR':
+            pendientes.add(clave)
+    return [(t, g, [s for s in rutas if (t, g, s) in pendientes])
+            for t, g, rutas in plan if any((t, g, s) in pendientes for s in rutas)]
+
+
+def diagnosticar(at, detalle_avisos=False):
+    # Los textos solo se guardan con autorización explícita; nunca tablas ni excepciones.
     excepciones = len(at.exception)
     errores = len(at.error)
     avisos = len(at.warning)
-    return {'estado': 'ERROR' if excepciones or errores else 'REVISAR' if avisos else 'OK',
-            'excepciones': excepciones, 'errores_ui': errores, 'avisos': avisos}
+    resultado = {'estado': 'ERROR' if excepciones or errores else 'REVISAR' if avisos else 'OK',
+                 'excepciones': excepciones, 'errores_ui': errores, 'avisos': avisos}
+    if detalle_avisos:
+        resultado['texto_avisos'] = [str(aviso.value) for aviso in at.warning]
+    return resultado
 
 
-def evaluar_ruta(factory, territorio, grupo, seccion, clave_radio):
+def evaluar_ruta(factory, territorio, grupo, seccion, clave_radio, detalle_avisos=False):
     """Sesión nueva por ruta: evita heredar filtros y claves de otra página."""
     inicio = time.monotonic()
     resultado = dict(territorio=territorio, grupo=grupo, seccion=seccion)
@@ -65,7 +92,7 @@ def evaluar_ruta(factory, territorio, grupo, seccion, clave_radio):
             if (at.sidebar.selectbox(key='siams_nav_territorio').value != territorio or
                     at.sidebar.selectbox(key='siams_nav_grupo').value != grupo):
                 raise ValueError('No se pudo seleccionar el territorio o grupo')
-            resultado.update(diagnosticar(at))
+            resultado.update(diagnosticar(at, detalle_avisos))
     except Exception as exc:
         resultado.update(estado='NO_EVALUADA', etapa=etapa, tipo=type(exc).__name__)
     resultado['segundos'] = round(time.monotonic() - inicio, 2)
@@ -103,10 +130,27 @@ def main(argv=None):
     ap.add_argument('--territorio', action='append', help='Limitar a uno o varios territorios')
     ap.add_argument('--grupo', action='append', help='Limitar a uno o varios grupos')
     ap.add_argument('--timeout', type=int, default=90, help='Segundos máximos por ejecución AppTest')
-    ap.add_argument('--salida', type=Path, default=INFORME)
+    ap.add_argument('--salida', type=Path)
+    ap.add_argument('--revisar-informe', type=Path, help='Repetir solo rutas REVISAR de un informe previo')
+    ap.add_argument('--detalle-avisos', action='store_true',
+                    help='Guardar el texto de st.warning localmente; puede contener información privada')
     args = ap.parse_args(argv)
     if args.timeout <= 0:
         ap.error('--timeout debe ser positivo')
+    if args.revisar_informe and (args.rapido or args.territorio or args.grupo):
+        ap.error('--revisar-informe no se combina con filtros ni --rapido')
+    args.salida = (args.salida or (INFORME_DETALLE if args.revisar_informe or args.detalle_avisos else INFORME)).resolve()
+    origen = None
+    if args.revisar_informe:
+        fuente = args.revisar_informe.resolve()
+        if fuente in (args.salida, args.salida.with_suffix('.tmp')):
+            ap.error('La salida no puede sobrescribir el informe de origen')
+        try:
+            origen = json.loads(fuente.read_text(encoding='utf-8-sig'))
+        except (OSError, ValueError) as exc:
+            ap.error(f'No se pudo leer el informe: {type(exc).__name__}')
+    if args.detalle_avisos:
+        print('Aviso: el informe local incluirá textos de st.warning. Revisar antes de compartir.', flush=True)
     sys.path.insert(0, str(RAIZ))
     os.chdir(RAIZ)
     from streamlit.testing.v1 import AppTest
@@ -120,17 +164,26 @@ def main(argv=None):
         if set(nombre) - set(permitidos):
             ap.error(f'Opciones desconocidas: {set(nombre) - set(permitidos)}')
     plan = construir_plan(territorios, grupos, opciones_de_contenido, args.rapido)
+    if origen is not None:
+        try:
+            plan = plan_de_revision(plan, origen)
+        except (KeyError, TypeError, ValueError) as exc:
+            ap.error(f'Informe incompatible: {exc}')
     total = sum(len(rutas) for _, _, rutas in plan)
     alcance = {'rapido': args.rapido, 'territorios': territorios, 'grupos': grupos,
-               'timeout_por_run_s': args.timeout}
+               'timeout_por_run_s': args.timeout, 'detalle_avisos': args.detalle_avisos}
+    if origen is not None:
+        alcance.update(modo='repetir_REVISAR', commit_origen=origen.get('git', {}).get('commit'),
+                       rutas_origen=origen['rutas_registradas'])
     git = revision_git()
     resultados = []
-    guardar_informe(args.salida, resultados, total, alcance, git)
+    informe = guardar_informe(args.salida, resultados, total, alcance, git)
     print(f'R10: {total} rutas previstas', flush=True)
     for territorio, grupo, rutas in plan:
         for seccion in rutas:
             fila = evaluar_ruta(lambda: AppTest.from_file(str(RAIZ / 'app.py'), default_timeout=args.timeout),
-                                territorio, grupo, seccion, f'siams_nav_contenido_{normalizar_etiqueta(grupo)}')
+                                territorio, grupo, seccion, f'siams_nav_contenido_{normalizar_etiqueta(grupo)}',
+                                detalle_avisos=args.detalle_avisos)
             resultados.append(fila)
             informe = guardar_informe(args.salida, resultados, total, alcance, git)
             print(f'{len(resultados)}/{total} | {fila["estado"]} | {territorio} | {seccion}', flush=True)
