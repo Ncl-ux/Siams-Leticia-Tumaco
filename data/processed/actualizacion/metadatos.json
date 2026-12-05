@@ -2,113 +2,113 @@
   "fuentes": {
     "chirps": {
       "leticia": {
-        "filas": 550,
-        "estado": "ok",
-        "actualizado": "2026-11-30T23:50:41+00:00"
+        "filas": 0,
+        "estado": "sin datos válidos nuevos",
+        "actualizado": "2026-12-05T02:20:39+00:00"
       },
       "tumaco": {
-        "filas": 550,
-        "estado": "ok",
-        "actualizado": "2026-11-30T23:50:41+00:00"
+        "filas": 0,
+        "estado": "sin datos válidos nuevos",
+        "actualizado": "2026-12-05T02:20:39+00:00"
       },
       "arauca": {
-        "filas": 550,
-        "estado": "ok",
-        "actualizado": "2026-11-30T23:50:41+00:00"
+        "filas": 0,
+        "estado": "sin datos válidos nuevos",
+        "actualizado": "2026-12-05T02:20:39+00:00"
       },
       "la_paz": {
-        "filas": 550,
-        "estado": "ok",
-        "actualizado": "2026-11-30T23:50:41+00:00"
+        "filas": 0,
+        "estado": "sin datos válidos nuevos",
+        "actualizado": "2026-12-05T02:20:39+00:00"
       },
       "bogota": {
-        "filas": 550,
-        "estado": "ok",
-        "actualizado": "2026-11-30T23:50:41+00:00"
+        "filas": 0,
+        "estado": "sin datos válidos nuevos",
+        "actualizado": "2026-12-05T02:20:39+00:00"
       },
       "medellin": {
-        "filas": 550,
-        "estado": "ok",
-        "actualizado": "2026-11-30T23:50:41+00:00"
+        "filas": 0,
+        "estado": "sin datos válidos nuevos",
+        "actualizado": "2026-12-05T02:20:39+00:00"
       },
       "san_andres": {
-        "filas": 550,
-        "estado": "ok",
-        "actualizado": "2026-11-30T23:50:41+00:00"
+        "filas": 0,
+        "estado": "sin datos válidos nuevos",
+        "actualizado": "2026-12-05T02:20:39+00:00"
       }
     },
     "ideam": {
       "leticia": {
-        "filas": 544,
+        "filas": 552,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:53+00:00"
+        "actualizado": "2026-12-05T02:20:41+00:00"
       },
       "tumaco": {
-        "filas": 544,
+        "filas": 552,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:56+00:00"
+        "actualizado": "2026-12-05T02:20:43+00:00"
       },
       "arauca": {
-        "filas": 476,
+        "filas": 484,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:51:04+00:00"
+        "actualizado": "2026-12-05T02:20:44+00:00"
       },
       "la_paz": {
         "filas": 0,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:51:04+00:00"
+        "actualizado": "2026-12-05T02:20:44+00:00"
       },
       "bogota": {
         "filas": 0,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:51:04+00:00"
+        "actualizado": "2026-12-05T02:20:44+00:00"
       },
       "medellin": {
         "filas": 0,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:56+00:00"
+        "actualizado": "2026-12-05T02:20:43+00:00"
       },
       "san_andres": {
         "filas": 0,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:56+00:00"
+        "actualizado": "2026-12-05T02:20:43+00:00"
       }
     },
     "nasa_power": {
       "leticia": {
-        "filas": 16766,
+        "filas": 16771,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:34+00:00"
+        "actualizado": "2026-12-05T02:14:16+00:00"
       },
       "tumaco": {
-        "filas": 16766,
+        "filas": 16771,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:35+00:00"
+        "actualizado": "2026-12-05T02:14:17+00:00"
       },
       "arauca": {
-        "filas": 16766,
+        "filas": 16771,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:38+00:00"
+        "actualizado": "2026-12-05T02:14:19+00:00"
       },
       "la_paz": {
-        "filas": 16766,
+        "filas": 16771,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:38+00:00"
+        "actualizado": "2026-12-05T02:14:20+00:00"
       },
       "bogota": {
-        "filas": 16766,
+        "filas": 16771,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:39+00:00"
+        "actualizado": "2026-12-05T02:14:21+00:00"
       },
       "medellin": {
-        "filas": 16766,
+        "filas": 16771,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:36+00:00"
+        "actualizado": "2026-12-05T02:14:17+00:00"
       },
       "san_andres": {
-        "filas": 16766,
+        "filas": 16771,
         "estado": "ok",
-        "actualizado": "2026-11-30T23:50:37+00:00"
+        "actualizado": "2026-12-05T02:14:18+00:00"
       }
     }
   },
@@ -116,5 +116,5 @@
     "grace_gldas": "Requiere Earthdata (scripts/06_*.py); se actualiza manualmente.",
     "era5_land": "Requiere clave Copernicus CDS; no configurada."
   },
-  "ultima_actualizacion": "2026-11-30T23:51:04+00:00"
+  "ultima_actualizacion": "2026-12-05T02:20:44+00:00"
 }
