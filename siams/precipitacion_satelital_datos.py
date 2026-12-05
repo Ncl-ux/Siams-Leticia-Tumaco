@@ -2,12 +2,12 @@
 from pathlib import Path
 import numpy as np
 import pandas as pd
+from .configuracion import SLUGS_TERRITORIOS
 
 RAIZ = Path(__file__).resolve().parents[1]
 ACTUALIZACION = RAIZ / 'data/processed/actualizacion'
 LETICIA = RAIZ / 'data/processed/observatorio_leticia'
-SEDES = {'Bogotá':'bogota','Leticia':'leticia','Tumaco':'tumaco','Medellín':'medellin',
-         'San Andrés':'san_andres','Arauca':'arauca','La Paz':'la_paz','Chingaza':'chingaza'}
+SEDES = dict(SLUGS_TERRITORIOS)
 VALOR = 'precipitacion_mm_mes'
 
 
