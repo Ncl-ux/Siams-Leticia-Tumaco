@@ -5,9 +5,9 @@ No se leen sondeos privados desde este módulo.
 """
 from __future__ import annotations
 from pathlib import Path
-import calendar
 import numpy as np
 import pandas as pd
+from .precipitacion_satelital_datos import nasa_mensual
 
 RAIZ = Path(__file__).resolve().parents[1]
 DATOS = RAIZ / "data" / "processed" / "observatorio_leticia"
@@ -64,17 +64,10 @@ def cargar_validacion(estacion: str = "48015050") -> pd.DataFrame:
         (_mes(pd.read_csv(chirps2), "month", "Leticia", "CHIRPS_v2_mm_mes")),
         (_mes(pd.read_csv(imerg), "month", "Leticia", "IMERG_Final_V07_mm_mes")),
     ]
-    # NASA POWER: días con datos >=90 % del mes calendario, nunca sumar meses
-    # incompletos como si fuesen totales mensuales válidos.
-    nd = pd.read_csv(nasa, usecols=['fecha','precipitacion_mm_dia'])
-    nd['fecha']=pd.to_datetime(nd['fecha'],errors='coerce').dt.normalize()
-    nd['precipitacion_mm_dia']=pd.to_numeric(nd.precipitacion_mm_dia,errors='coerce')
-    nd=nd.dropna(subset=['fecha']).drop_duplicates('fecha',keep='last')
-    nd['mes']=nd.fecha.dt.to_period('M').dt.to_timestamp()
-    nam=nd.groupby('mes').precipitacion_mm_dia.agg(['sum','count']).reset_index()
-    esperado=nam.mes.apply(lambda x:calendar.monthrange(x.year,x.month)[1])
-    nam['NASA_POWER_mm_mes']=nam['sum'].where(nam['count'] >= np.ceil(0.9*esperado))
-    fuentes.append(nam[['mes','NASA_POWER_mm_mes']])
+    # Mismo criterio que el comparador público: un total mensual exige todos los días válidos.
+    nd = pd.read_csv(nasa, usecols=['fecha', 'precipitacion_mm_dia'])
+    nam = nasa_mensual(nd).rename('NASA_POWER_mm_mes').rename_axis('mes').reset_index()
+    fuentes.append(nam)
     for f in fuentes:
         obs = obs.merge(f, on="mes", how="left", validate="one_to_one")
     return obs.sort_values("mes").reset_index(drop=True)

@@ -371,3 +371,42 @@ def fraccion_con_decimales(valores) -> float:
     if len(y) == 0:
         return float("nan")
     return float(np.mean(np.abs(y - np.round(y)) > 1e-9))
+
+
+def componentes_kge(observado, simulado, min_pares: int = 3) -> dict:
+    """KGE (Gupta 2009 y Kling 2012) y componentes para precipitación.
+
+    Usa exactamente los mismos pares finitos, no negativos, en ambos índices.
+    Series constantes o medias nulas: índice indefinido (NaN).
+    El mínimo de pares es una política del módulo, no parte de la fórmula.
+    """
+    o, e = np.asarray(observado, dtype=float), np.asarray(simulado, dtype=float)
+    if o.ndim != 1 or e.shape != o.shape:
+        raise ValueError("KGE requiere vectores de pares de igual longitud.")
+    m = np.isfinite(o) & np.isfinite(e) & (o >= 0) & (e >= 0)
+    o, e = o[m], e[m]
+    resultado = dict.fromkeys(("kge_2012", "kge_2009", "r", "beta", "alpha", "gamma"), float("nan"))
+    if len(o) < max(3, min_pares):
+        return resultado
+    mo, ms = o.mean(), e.mean()
+    so, ss = o.std(), e.std()
+    if min(mo, ms, so, ss) <= 0 or not np.isfinite([mo, ms, so, ss]).all():
+        return resultado
+    r = float(np.corrcoef(o, e)[0, 1])
+    beta, alpha = float(ms / mo), float(ss / so)
+    gamma = float(alpha / beta)
+    if not np.isfinite([r, beta, alpha, gamma]).all():
+        return resultado
+    return dict(kge_2012=float(1 - np.hypot(np.hypot(r - 1, beta - 1), gamma - 1)),
+                kge_2009=float(1 - np.hypot(np.hypot(r - 1, beta - 1), alpha - 1)),
+                r=r, beta=beta, alpha=alpha, gamma=gamma)
+
+
+def kge_2009(observado, simulado, min_pares: int = 3) -> float:
+    """KGE original: variabilidad mediante cociente de desviaciones estándar."""
+    return componentes_kge(observado, simulado, min_pares)["kge_2009"]
+
+
+def kge_2012(observado, simulado, min_pares: int = 3) -> float:
+    """KGE revisado: variabilidad mediante cociente de coeficientes de variación."""
+    return componentes_kge(observado, simulado, min_pares)["kge_2012"]

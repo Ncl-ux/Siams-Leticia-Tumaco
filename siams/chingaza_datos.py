@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import numpy as np
 import pandas as pd
+from .estadistica import componentes_kge
 
 RAIZ = Path(__file__).resolve().parents[1]
 BASE = RAIZ / 'data/processed/chingaza'
@@ -97,12 +98,14 @@ def comparar_precipitacion_mensual(tabla, referencia='Observada'):
         so, ss = o.std(), s.std()
         r = np.corrcoef(o,s)[0,1] if n >= 3 and so > 0 and ss > 0 else np.nan
         nse = 1 - np.sum(e**2)/np.sum((o-mo)**2) if n >= 3 and so > 0 else np.nan
-        kge = 1 - np.sqrt((r-1)**2+(ss/so-1)**2+(ms/mo-1)**2) if np.isfinite(r) and mo > 0 else np.nan
+        kge = componentes_kge(o, s, min_pares=3)
         filas.append({'Fuente':fuente,'Meses comunes':n,'Inicio':par.index.min().strftime('%Y-%m'),
                       'Fin':par.index.max().strftime('%Y-%m'),'Sesgo (mm)':e.mean(),
                       'PBIAS (%)':100*e.sum()/o.sum() if o.sum()>0 else np.nan,
                       'MAE (mm)':np.abs(e).mean(),'RMSE (mm)':np.sqrt(np.mean(e**2)),
-                      'r Pearson':r,'NSE':nse,'KGE 2009':kge})
+                      'r Pearson':r,'NSE':nse,'KGE 2012':kge['kge_2012'],
+                      'KGE 2009':kge['kge_2009'],'Beta':kge['beta'],
+                      'Gamma (CV)':kge['gamma'],'Alfa (DE)':kge['alpha']})
     return pd.DataFrame(filas)
 
 

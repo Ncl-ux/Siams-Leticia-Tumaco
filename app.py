@@ -50,7 +50,7 @@ aplicar_estilos()
 
 from siams.catalogo import MESES, UNAL_SEDES, TERRITORIOS, ESTADO_COMPONENTES
 from siams.utilidades import normalizar_etiqueta, buscar_excel_climatico, CARPETA_PROYECTO, CARPETA_DATOS_HIDRO
-from siams.grace import ARCHIVO_GWS, cargar_dataset_gws, extraer_gws_territorio, climatologia_gws, calcular_ggdi
+from siams.grace import ARCHIVO_GWS, cargar_dataset_gws, extraer_gws_territorio, climatologia_gws, calcular_ggdi, fechas_mensuales_gws
 
 # Complementos de Leticia; un fallo de importación no bloquea las demás sedes.
 try:
@@ -141,7 +141,7 @@ def _siams_meses_grace_con_vacios(tabla: pd.DataFrame, columnas: list[str]) -> p
     if tabla.empty or not nombres:
         return pd.DataFrame(columns=["Fecha", *nombres])
     serie = tabla[["Fecha", *nombres]].copy()
-    serie["Fecha"] = pd.to_datetime(serie["Fecha"], errors="coerce")
+    serie["Fecha"] = fechas_mensuales_gws(tabla)
     serie = serie.dropna(subset=["Fecha"])
     if serie.empty:
         return pd.DataFrame(columns=["Fecha", *nombres])
@@ -1911,7 +1911,9 @@ elif seccion == "Agua subterránea (GRACE)":
                                 f"y {meta_ggdi['anios']} años disponibles, desde "
                                 f"{meta_ggdi['fecha_inicial']:%Y-%m} hasta "
                                 f"{meta_ggdi['fecha_final']:%Y-%m}. La climatología se calcula "
-                                "por separado para enero, febrero, marzo, etc., usando toda la serie disponible."
+                                "por separado para enero, febrero, marzo, etc., usando toda la serie disponible. "
+                                f"Referencia temporal: {meta_ggdi['referencia_temporal']}. "
+                                f"Registros excluidos por tener una sola observación del mes: {meta_ggdi['registros_sin_referencia']}."
                             )
 
                             with st.expander("Ver cálculo mensual de GWSa → climatología → GSD → GGDI", expanded=False):

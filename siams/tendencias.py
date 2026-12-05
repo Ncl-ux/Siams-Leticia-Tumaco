@@ -68,10 +68,10 @@ VARIABLES_TENDENCIA = {
         "aliases": ["presion_superficie_kpa", "presion_superficie", "ps", "surface_pressure"],
     },
     "Radiación solar": {
-        "unidad": "kWh/m²/día",
+        "unidad": "MJ/m²/día",
         "agregacion": "mean",
         "aliases": [
-            "radiacion_solar_kwh_m2_dia", "radiacion_solar", "allsky_sfc_sw_dwn",
+            "radiacion_solar_mj_m2_dia", "radiacion_solar_kwh_m2_dia", "radiacion_solar", "allsky_sfc_sw_dwn",
             "solar_radiation", "radiation",
         ],
     },

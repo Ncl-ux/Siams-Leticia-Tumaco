@@ -129,7 +129,11 @@ def extraer_gws_territorio(ruta_texto: str, lat_obj: float, lon_obj: float, radi
     df = pd.DataFrame({
         "Fecha": pd.to_datetime(ds["time"].values),
         "GWSa (cm)": np.asarray(serie.values, dtype=float),
-    }).dropna(subset=["GWSa (cm)"]).sort_values("Fecha").reset_index(drop=True)
+    })
+    if "mes_nominal" in ds.coords or "mes_nominal" in ds.data_vars:
+        # La fecha central de la solución puede caer en otro mes calendario.
+        df["mes_nominal"] = ds["mes_nominal"].values.astype(str)
+    df = df.loc[np.isfinite(df["GWSa (cm)"])].sort_values("Fecha").reset_index(drop=True)
 
     if df.empty:
         return df, {"disponible": False, "motivo": "La celda seleccionada no contiene observaciones válidas."}
@@ -149,10 +153,16 @@ def extraer_gws_territorio(ruta_texto: str, lat_obj: float, lon_obj: float, radi
     }
     return df, meta
 
+def fechas_mensuales_gws(df: pd.DataFrame) -> pd.Series:
+    """Mes nominal JPL cuando existe; respaldo explícito al mes calendario antiguo."""
+    columna = "mes_nominal" if "mes_nominal" in df else "Fecha"
+    return pd.to_datetime(df[columna], errors="coerce").dt.to_period("M").dt.to_timestamp()
+
+
 def climatologia_gws(df: pd.DataFrame) -> pd.DataFrame:
     """Promedio multianual por mes de la GWSa extraída."""
     temporal = df.copy()
-    temporal["Mes_num"] = temporal["Fecha"].dt.month
+    temporal["Mes_num"] = fechas_mensuales_gws(temporal).dt.month
     salida = (
         temporal.groupby("Mes_num", as_index=False)["GWSa (cm)"]
         .mean()
@@ -179,14 +189,21 @@ def calcular_ggdi(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         return pd.DataFrame(), {"disponible": False, "motivo": "No hay datos GWSa."}
 
     temporal = df[["Fecha", "GWSa (cm)"]].copy()
-    temporal["Fecha"] = pd.to_datetime(temporal["Fecha"], errors="coerce")
+    temporal["Fecha"] = fechas_mensuales_gws(df)
     temporal["GWSa (cm)"] = pd.to_numeric(temporal["GWSa (cm)"], errors="coerce")
-    temporal = temporal.dropna(subset=["Fecha", "GWSa (cm)"]).sort_values("Fecha")
+    temporal = temporal.loc[np.isfinite(temporal["GWSa (cm)"])].dropna(subset=["Fecha"]).sort_values("Fecha")
+    if temporal["Fecha"].duplicated().any():
+        return pd.DataFrame(), {"disponible": False, "motivo": "Hay meses repetidos; se requiere resolver su identificación antes de calcular GGDI."}
+    # Una referencia con una sola observación del mes produciría un déficit
+    # artificialmente nulo. No se publica GGDI para ese mes.
+    n_por_mes = temporal.groupby(temporal["Fecha"].dt.month)["GWSa (cm)"].transform("count")
+    omitidos = int(n_por_mes.lt(2).sum())
+    temporal = temporal.loc[n_por_mes.ge(2)].copy()
 
     if temporal.empty or temporal["Fecha"].dt.year.nunique() < 2:
         return pd.DataFrame(), {
             "disponible": False,
-            "motivo": "Se requieren al menos dos años para construir una climatología mensual.",
+            "motivo": "Se requieren al menos dos observaciones del mismo mes calendario/nominal en años distintos.",
         }
 
     temporal["Año"] = temporal["Fecha"].dt.year.astype(int)
@@ -225,6 +242,8 @@ def calcular_ggdi(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     meta = {
         "disponible": True,
         "sigma_gsd_cm": sigma_gsd,
+        "registros_sin_referencia": omitidos,
+        "referencia_temporal": "mes nominal JPL" if "mes_nominal" in df else "mes calendario de la fecha de solución",
         "registros": int(len(temporal)),
         "anios": int(temporal["Año"].nunique()),
         "fecha_inicial": temporal["Fecha"].min(),

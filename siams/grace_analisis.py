@@ -5,10 +5,11 @@ comparación estacional, Piper y estadística del semillero.
 """
 from __future__ import annotations
 from pathlib import Path
-import calendar
 import numpy as np
 import pandas as pd
 from .grace_datos import RAIZ, DATOS, ACTUALIZACION, DATOS_PUBLICOS, leer_csv_seguro, cargar_validacion
+from .estadistica import componentes_kge
+from .precipitacion_satelital_datos import nasa_mensual
 
 FUENTES_DIARIAS = {
     "IDEAM": "lluvia_ideam_mm",
@@ -31,8 +32,8 @@ def combinar_grace_lluvia(grace: pd.DataFrame, chirps: pd.DataFrame,
                           nasa_diaria: pd.DataFrame) -> pd.DataFrame:
     """Alinea GWSa (cm) y precipitaciones mensuales (mm/mes) por mes nominal.
 
-    NASA: solo meses con >= 90 % de días registrados, para evitar totales
-    acumulados de meses claramente incompletos. No interpola ningún valor.
+    NASA: solo meses con todos los días válidos y no negativos.
+    No se imputan días ni se extrapolan acumulados parciales.
     """
     if not {'nominal_month', 'GWSA_B_standard_cm', 'GWSA_A_original_cm'}.issubset(grace):
         raise ValueError('GRACE sin columnas A/B y mes nominal')
@@ -45,15 +46,7 @@ def combinar_grace_lluvia(grace: pd.DataFrame, chirps: pd.DataFrame,
         _indice_meses(grace, 'nominal_month', 'GWSA_A_original_cm').rename('GWSA_A_cm'),
         _indice_meses(chirps, 'fecha', 'precipitacion_mm_mes').rename('CHIRPS_mm_mes'),
     ]
-    n = nasa_diaria[['fecha', 'precipitacion_mm_dia']].copy()
-    n['fecha'] = pd.to_datetime(n['fecha'], errors='coerce').dt.normalize()
-    n['precipitacion_mm_dia'] = pd.to_numeric(n['precipitacion_mm_dia'], errors='coerce')
-    n = n.dropna(subset=['fecha']).sort_values('fecha').drop_duplicates('fecha', keep='last')
-    n['mes'] = n['fecha'].dt.to_period('M').dt.to_timestamp()
-    diario = n.groupby('mes')['precipitacion_mm_dia'].agg(['sum', 'count'])
-    esperado = pd.Series([calendar.monthrange(i.year, i.month)[1] for i in diario.index], index=diario.index)
-    diario['sum'] = diario['sum'].where(diario['count'].ge((esperado * 0.9).apply(np.ceil)))
-    partes.append(diario['sum'].rename('NASA_POWER_mm_mes'))
+    partes.append(nasa_mensual(nasa_diaria).rename('NASA_POWER_mm_mes'))
     tabla = pd.concat(partes, axis=1, sort=True).sort_index()
     if tabla.empty:
         return pd.DataFrame(columns=['Fecha', 'GWSA_B_cm', 'GWSA_A_cm', 'CHIRPS_mm_mes', 'NASA_POWER_mm_mes'])
@@ -127,7 +120,7 @@ def calidad_horaria(datos: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return por_mes, por_hora
 
 def metricas_pares(obs: pd.Series, estimado: pd.Series, min_kge: int = 12) -> dict:
-    """Sesgo = media(sim-obs), RMSE y r; KGE2009 para n>=12.
+    """Sesgo = media(sim-obs), RMSE y r; KGE 2012 (principal) y 2009 para n>=12.
 
     No aplica KGE a muestras de solo cuatro meses ni a observaciones
     constantes; POD/FAR no son definibles sin pares diarios o subdiarios.
@@ -135,9 +128,11 @@ def metricas_pares(obs: pd.Series, estimado: pd.Series, min_kge: int = 12) -> di
     pares = pd.DataFrame({"obs": pd.to_numeric(obs, errors="coerce"),
                           "sim": pd.to_numeric(estimado, errors="coerce")}).replace(
                               [np.inf, -np.inf], np.nan).dropna()
+    pares = pares.loc[pares.obs.ge(0) & pares.sim.ge(0)]
     n = len(pares)
     salida = {"n": n, "sesgo_mm_mes": float("nan"), "rmse_mm_mes": float("nan"),
-              "r_pearson": float("nan"), "kge_2009": float("nan")}
+              "r_pearson": float("nan")}
+    salida.update(componentes_kge(pares.obs.to_numpy(float), pares.sim.to_numpy(float), min_pares=min_kge))
     if n == 0:
         return salida
     o, s = pares.obs.to_numpy(float), pares.sim.to_numpy(float)
@@ -147,12 +142,6 @@ def metricas_pares(obs: pd.Series, estimado: pd.Series, min_kge: int = 12) -> di
     if n >= 3 and so > 0 and ss > 0:
         r = float(np.corrcoef(o, s)[0, 1])
         salida["r_pearson"] = r
-        if n >= min_kge and float(np.mean(o)) > 0:
-            beta = float(np.mean(s) / np.mean(o))
-            cv_obs, cv_sim = so / float(np.mean(o)), ss / float(np.mean(s)) if float(np.mean(s)) else float("nan")
-            gamma = cv_sim / cv_obs if cv_obs else float("nan")
-            if np.isfinite(gamma):
-                salida["kge_2009"] = float(1 - np.sqrt((r - 1)**2 + (beta - 1)**2 + (gamma - 1)**2))
     return salida
 
 def tabla_metricas(df: pd.DataFrame) -> pd.DataFrame:
@@ -165,7 +154,9 @@ def tabla_metricas(df: pd.DataFrame) -> pd.DataFrame:
         filas.append({"Producto": etiqueta, "Pares mensuales": resultado["n"],
                       "Sesgo (mm/mes)": resultado["sesgo_mm_mes"],
                       "RMSE (mm/mes)": resultado["rmse_mm_mes"],
-                      "Pearson r": resultado["r_pearson"], "KGE 2009": resultado["kge_2009"]})
+                      "Pearson r": resultado["r_pearson"], "KGE 2012": resultado["kge_2012"],
+                      "KGE 2009": resultado["kge_2009"], "Beta": resultado["beta"],
+                      "Gamma (CV)": resultado["gamma"], "Alfa (DE)": resultado["alpha"]})
     return pd.DataFrame(filas)
 
 def pod_far_diario(obs: pd.Series, estimado: pd.Series, umbral_mm: float = 1.) -> dict:
@@ -174,7 +165,9 @@ def pod_far_diario(obs: pd.Series, estimado: pd.Series, umbral_mm: float = 1.) -
     Este método existe para una futura serie diaria satélite/estación;
     NO se aplica a los CSV mensuales distribuidos en este paquete.
     """
-    pares = pd.DataFrame({"o": obs, "p": estimado}).apply(pd.to_numeric, errors="coerce").dropna()
+    pares = pd.DataFrame({"o": obs, "p": estimado}).apply(pd.to_numeric, errors="coerce")
+    pares = pares.replace([np.inf, -np.inf], np.nan).dropna()
+    pares = pares.loc[pares.o.ge(0) & pares.p.ge(0)]
     if pares.empty: return {"n":0,"POD":np.nan,"FAR":np.nan}
     o,p = pares.o.ge(umbral_mm), pares.p.ge(umbral_mm)
     h = int((o & p).sum()); m=int((o & ~p).sum()); f=int((~o & p).sum())
@@ -199,7 +192,7 @@ def validar_lluvia_diaria(ideam: pd.DataFrame, sat: pd.DataFrame,
 
 def indicadores_diarios(observado: pd.Series, estimado: pd.Series,
                          umbral: float = 1., min_kge: int = 12) -> dict:
-    """Sesgo, RMSE, r, KGE2009, POD, FAR, CSI; solo pares simultáneos finitos."""
+    """Sesgo, RMSE, r, KGE 2012 y 2009, POD, FAR, CSI; solo pares simultáneos finitos."""
     z = pd.DataFrame({'o': pd.to_numeric(observado, errors='coerce'),
                       'e': pd.to_numeric(estimado, errors='coerce')})
     z = z.replace([np.inf, -np.inf], np.nan).dropna()
@@ -208,6 +201,8 @@ def indicadores_diarios(observado: pd.Series, estimado: pd.Series,
     r = {'n': n, 'sesgo': np.nan, 'rmse': np.nan, 'pearson': np.nan,
          'kge': np.nan, 'POD': np.nan, 'FAR': np.nan, 'CSI': np.nan,
          'aciertos': 0, 'omisiones': 0, 'falsas_alarmas': 0}
+    r.update(componentes_kge(z.o.to_numpy(float), z.e.to_numpy(float), min_pares=min_kge))
+    r['kge'] = r['kge_2012']  # alias histórico: conserva el significado de 2012
     if not n:
         return r
     o, e = z.o.to_numpy(float), z.e.to_numpy(float)
@@ -215,10 +210,6 @@ def indicadores_diarios(observado: pd.Series, estimado: pd.Series,
     r['rmse'] = float(np.sqrt(np.mean((e-o)**2)))
     if n >= 3 and np.std(o) > 0 and np.std(e) > 0:
         r['pearson'] = float(np.corrcoef(o,e)[0,1])
-        if n >= min_kge and np.mean(o) > 0 and np.mean(e) > 0:
-            beta = np.mean(e)/np.mean(o)
-            gamma = (np.std(e,ddof=1)/np.mean(e))/(np.std(o,ddof=1)/np.mean(o))
-            r['kge'] = float(1-np.sqrt((r['pearson']-1)**2+(beta-1)**2+(gamma-1)**2))
     a, b = o >= umbral, e >= umbral
     h, m, f = int(np.sum(a&b)), int(np.sum(a&~b)), int(np.sum(~a&b))
     r.update(aciertos=h, omisiones=m, falsas_alarmas=f)

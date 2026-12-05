@@ -135,7 +135,7 @@ def _panorama() -> None:
                    'Las brechas del satélite quedan sin interpolar.')
     st.info('**Cómo navegar:** «Niveles y bombeo» contiene las gráficas de pozos y lluvia. '
             '«GRACE y río» compara almacenamiento y régimen fluvial. «Validación de lluvia» '
-            'calcula sesgo, KGE, POD, FAR y CSI cuando existen pares diarios suficientes.')
+            'calcula sesgo, KGE 2012 y 2009, POD, FAR y CSI cuando existen pares diarios suficientes.')
 
 
 def _niveles() -> None:
@@ -347,10 +347,18 @@ def _lluvia() -> None:
     m=indicadores_diarios(pares.IDEAM_mm,pares[c],umbral) if not pares.empty else indicadores_diarios(pd.Series(dtype=float),pd.Series(dtype=float),umbral)
     ca,cb,cc,cd=st.columns(4)
     ca.metric('Días comparables',m['n']);cb.metric('Sesgo (mm/día)',f"{m['sesgo']:+.2f}" if np.isfinite(m['sesgo']) else '—')
-    cc.metric('KGE',f"{m['kge']:.2f}" if np.isfinite(m['kge']) else '—')
+    cc.metric('KGE 2012',f"{m['kge_2012']:.2f}" if np.isfinite(m['kge_2012']) else '—')
     cd.metric('RMSE (mm/día)',f"{m['rmse']:.2f}" if np.isfinite(m['rmse']) else '—')
     if pares.empty:
         st.warning('El producto elegido no tiene fechas simultáneas con IDEAM y ese control de calidad.');return
+    with st.expander('Componentes del KGE y versión complementaria'):
+        st.caption('KGE 2012: indicador principal; gamma = CV estimado / CV observado. '
+                   'KGE 2009 usa alfa = desviación estándar estimada / observada. '
+                   'Beta = media estimada / observada. Valores ideales: 1. '
+                   'Se requieren al menos 12 pares; las series constantes no tienen KGE definido.')
+        st.dataframe(pd.DataFrame([{'KGE 2012':m['kge_2012'],'KGE 2009':m['kge_2009'],
+                                   'r':m['pearson'],'Beta':m['beta'],'Gamma (CV)':m['gamma'],
+                                   'Alfa (DE)':m['alpha']}]).round(3),hide_index=True,width='stretch')
     st.markdown('#### Comparación diaria')
     gra=pares.tail(365)
     f=go.Figure()
@@ -388,7 +396,9 @@ def _lluvia() -> None:
         for n,k in ETIQUETAS_LLUVIA.items():
             r=indicadores_diarios(sin_filtro.IDEAM_mm,sin_filtro[k],umbral)
             filas.append({'Producto':n,'Pares':r['n'],'Sesgo mm/d':r['sesgo'],
-                          'RMSE mm/d':r['rmse'],'r':r['pearson'],'KGE':r['kge'],
+                          'RMSE mm/d':r['rmse'],'r':r['pearson'],'KGE 2012':r['kge_2012'],
+                          'KGE 2009':r['kge_2009'],'Beta':r['beta'],
+                          'Gamma (CV)':r['gamma'],'Alfa (DE)':r['alpha'],
                           'POD':r['POD'],'FAR':r['FAR'],'CSI':r['CSI']})
         t=pd.DataFrame(filas)
         st.dataframe(t,width='stretch',hide_index=True)

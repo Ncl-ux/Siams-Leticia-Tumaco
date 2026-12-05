@@ -515,7 +515,7 @@ def mostrar_comparacion_precipitacion():
     st.line_chart(tabla,y_label='Precipitación (mm/mes)')
     st.dataframe(met.round(3),hide_index=True,width='stretch')
     if (met['Meses comunes']<24).any(): st.warning('Al menos un producto tiene menos de 24 meses comunes; las métricas son especialmente sensibles a la muestra.')
-    st.caption('Sesgo y PBIAS positivos indican sobreestimación (satélite − observada). MAE y RMSE ideales: 0. r, NSE y KGE 2009 ideales: 1. Un resultado vacío indica que la métrica no está definida; no se sustituye por cero.')
+    st.caption('Sesgo y PBIAS positivos indican sobreestimación (satélite − observada). MAE y RMSE ideales: 0. r, NSE y ambas versiones de KGE ideales: 1. KGE 2012 es el indicador principal. Un resultado vacío indica que la métrica no está definida; no se sustituye por cero.')
     for producto in seleccion:
         par=tabla[['Observada',producto]].dropna()
         if par.empty: continue
@@ -525,7 +525,7 @@ def mostrar_comparacion_precipitacion():
             fig.update_layout(xaxis_title='Observada (mm/mes)',yaxis_title=producto+' (mm/mes)',height=390); st.plotly_chart(fig,width='stretch',key='ch_val_scatter_'+producto)
             regimen=par.groupby(par.index.month).mean().reindex(range(1,13)); st.line_chart(regimen,y_label='mm/mes');st.caption('Climatología calculada exclusivamente sobre meses pareados.')
     with st.expander('Alcance metodológico'):
-        st.markdown('**NSE:** 1 − Σ(sim−obs)² / Σ(obs−media obs)². **KGE 2009:** 1 − √[(r−1)² + (σsim/σobs−1)² + (μsim/μobs−1)²]. No se calculan POD ni FAR de eventos diarios a partir de totales mensuales. La validación espacial requiere extraer cada producto en la ubicación de la estación y considerar su resolución y representatividad.')
+        st.markdown('**NSE:** 1 − Σ(sim−obs)² / Σ(obs−media obs)². **KGE 2012 (principal):** 1 − √[(r−1)² + (γ−1)² + (β−1)²], con γ = CVsim/CVobs y β = μsim/μobs. **KGE 2009 (complementario):** reemplaza γ por α = σsim/σobs. CV = σ/μ. Ambos requieren al menos tres pares y series no constantes; una muestra corta no garantiza robustez. No se calculan POD ni FAR de eventos diarios a partir de totales mensuales. La validación espacial requiere extraer cada producto en la ubicación de la estación y considerar su resolución y representatividad.')
     datos=tabla.dropna(how='all').rename_axis('fecha').reset_index().assign(estacion=cod,fuente_observada=fuente,lat_referencia=ref['lat'],lon_referencia=ref['lon'])
     st.download_button('Descargar comparación mensual',csv_descarga(datos, index=False, date_format='%Y-%m'),'chingaza_comparacion_mensual.csv','text/csv',key='ch_val_desc')
     st.download_button('Descargar métricas',csv_descarga(met.assign(estacion=cod, fuente_observada=fuente, soporte='comun' if comun else 'pares'), index=False),'chingaza_metricas_precipitacion.csv','text/csv',key='ch_val_metricas')
