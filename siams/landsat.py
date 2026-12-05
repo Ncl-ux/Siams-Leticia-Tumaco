@@ -25,6 +25,7 @@ except ImportError:
     np = None
     xr = None
 
+from .avisos import NOTA_LANDSAT_TRAZABILIDAD
 from .utilidades import CARPETA_PROYECTO, normalizar_etiqueta
 
 CARPETA_LANDSAT = CARPETA_PROYECTO / "Landsat"
@@ -670,10 +671,7 @@ def mostrar_landsat_territorio(nombre_territorio: str) -> None:
                         imagen, f"Descargar imagen {tipo.replace('_', ' ')}",
                         f"landsat_comp_img_{slug}_{imagen.stem}",
                     )
-        st.warning(
-            "Las animaciones históricas sin trazabilidad no se muestran. "
-            "No se eliminan del disco ni de Git automáticamente."
-        )
+        st.info(NOTA_LANDSAT_TRAZABILIDAD)
 
 
 __all__ = [

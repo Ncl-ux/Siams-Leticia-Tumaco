@@ -79,3 +79,25 @@ python scripts/validar_siams_r10.py --revisar-informe .\_auditoria_siams\r10_val
 ```
 
 El resultado se escribe en `_auditoria_siams/r10_1_avisos.json`. No sustituye el informe de origen ni constituye una nueva auditoría completa. El filtro no repite ERROR ni NO_EVALUADA: estos estados requieren diagnóstico separado. El informe incluye el commit de origen, el commit actual y el texto de `st.warning` cuando se solicita explícitamente. No recoge avisos de consola, excepciones completas, textos de `st.error`, tablas ni descargas. Revisar los textos localmente y retirar cualquier información privada antes de compartir; no subir el JSON a Git. La clasificación original se conserva, incluso si un aviso es legítimo por ausencia de datos.
+
+## R10.2: notas y alertas
+
+Se conservan literalmente los cuatro mensajes generales sobre trazabilidad de
+animaciones Landsat, interpretación GGDI, alcance del monitoreo y comparabilidad
+territorial, pero se presentan con `st.info` en vez de `st.warning`. No se cambia
+ninguna condición de disponibilidad, fórmula, dato, ni advertencia científica
+específica. El compuesto Landsat, las licencias y todas las demás alertas mantienen
+su nivel de advertencia.
+
+Clasificación retrospectiva del informe detallado (sin ejecutar Streamlit):
+
+```powershell
+python scripts/clasificar_avisos_r10.py
+```
+
+El resultado se guarda en `_auditoria_siams/r10_2_clasificacion.json`. No modifica
+el informe R10.1 ni sobrescribe un resultado existente; usar `--salida` con otro
+nombre si se necesita repetir. Solo una coincidencia exacta con las cuatro notas
+conocidas cambia la clasificación; cualquier texto nuevo se mantiene como alerta.
+La clasificación no es una nueva auditoría funcional y no acredita la validez
+científica de los datos. Revisar los mensajes antes de compartir el informe.

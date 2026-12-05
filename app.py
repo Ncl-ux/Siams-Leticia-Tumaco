@@ -45,6 +45,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+from siams.avisos import NOTA_GGDI, NOTA_MONITOREO, NOTA_COMPARADOR
 from siams.estilos import aplicar_estilos
 aplicar_estilos()
 
@@ -1939,11 +1940,7 @@ elif seccion == "Agua subterránea (GRACE)":
                                 key=f"descargar_ggdi_{territorio}",
                             )
 
-                            st.warning(
-                                "Interpretación del prototipo: se usa el signo del GGDI para distinguir "
-                                "condiciones por encima o por debajo de la referencia mensual. No se agregan "
-                                "categorías arbitrarias de severidad que no estén definidas en la metodología utilizada."
-                            )
+                            st.info(NOTA_GGDI)
 
                     with tab_mapa:
                         ds_gws = cargar_dataset_gws(str(ARCHIVO_GWS))
@@ -2260,11 +2257,7 @@ elif seccion == "Estaciones y datos":
 elif seccion == "Monitoreo y curvas":
     st.title(f"📡 Monitoreo y curvas – {territorio}")
 
-    st.warning(
-        "Esta sección corresponde al monitoreo con sondas o niveles medidos en campo. "
-        "Cuando no existan series validadas, no se publican gráficas demostrativas. "
-        "El producto satelital GWSa se consulta por separado en Subsuelo y calidad del agua."
-    )
+    st.info(NOTA_MONITOREO)
 
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -2603,10 +2596,7 @@ elif seccion == "Comparar territorios":
                 width="stretch",
                 hide_index=True,
             )
-            st.warning(
-                "Las diferencias observadas no deben interpretarse únicamente como diferencias climáticas. "
-                "También influyen la fuente de datos, el periodo de análisis y la escala espacial de cada producto."
-            )
+            st.info(NOTA_COMPARADOR)
     else:
         st.warning(
             "No se encontraron suficientes archivos climáticos para construir la comparación entre territorios."
