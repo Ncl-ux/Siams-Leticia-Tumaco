@@ -1,26 +1,10 @@
 from pathlib import Path
-
 from textwrap import dedent
-
-from html import escape
-
 import logging
 
-import math
-
-import unicodedata
-
-import base64
-
-import subprocess
-
-import tempfile
-
-import re
-
 import streamlit as st
+from siams.ui_territorial import elegir_vista, cabecera_territorial
 
-import streamlit.components.v1 as components
 
 import pandas as pd
 
@@ -62,12 +46,13 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+from siams.avisos import NOTA_GGDI, NOTA_MONITOREO, NOTA_COMPARADOR
 from siams.estilos import aplicar_estilos
 aplicar_estilos()
 
-from siams.catalogo import MESES, UNAL_SEDES, TERRITORIOS, ESTADO_COMPONENTES, METADATOS_MAPAS, FUENTES_CLIMATICAS
-from siams.utilidades import normalizar_etiqueta, resolver_carpeta_preferida, resolver_subcarpeta, buscar_archivo_exacto, buscar_excel_climatico, _fechas_desde_dataframe, CARPETA_PROYECTO, CARPETA_DATOS_HIDRO
-from siams.grace import encontrar_archivo_gws, ARCHIVO_GWS, cargar_dataset_gws, distancia_haversine_km, extraer_gws_territorio, climatologia_gws, calcular_ggdi
+from siams.catalogo import MESES, UNAL_SEDES, TERRITORIOS, ESTADO_COMPONENTES
+from siams.utilidades import normalizar_etiqueta, buscar_excel_climatico, CARPETA_PROYECTO, CARPETA_DATOS_HIDRO
+from siams.grace import ARCHIVO_GWS, cargar_dataset_gws, extraer_gws_territorio, climatologia_gws, calcular_ggdi, fechas_mensuales_gws
 
 # Complementos de Leticia; un fallo de importación no bloquea las demás sedes.
 try:
@@ -83,128 +68,23 @@ try:
 except ImportError as error:
     mostrar_hidrogeoquimica = None
     ERROR_MODULO_HIDROGEOQUIMICA = str(error)
-from siams.tendencias import VARIABLES_TENDENCIA, _buscar_columna_variable, extraer_series_historicas_excel, agregar_serie_anual, mann_kendall, pendiente_sen, analizar_serie_tendencia
+from siams.tendencias import analizar_serie_tendencia, frecuencia_climatica
 from siams.tendencias import mann_kendall_hamed_rao  # SIAMS_M5_IMPORTADO
-from siams.componentes import clase_estado, mostrar_semaforo, resumen_estados, mostrar_ficha_mapa, interpretacion_leticia, interpretacion_nasa, interpretacion_ideam_nasa, interpretacion_tumaco, archivo_disponible, territorio_actual, mostrar_encabezado, mostrar_tarjeta
-from siams.mapas_datos import MAPAS_LETICIA, MAPAS_TUMACO, MAPAS_MEDELLIN, MAPAS_SAN_ANDRES, MAPAS_ARAUCA, MAPAS_BOGOTA, MAPAS_UBICACION_QGIS, FICHA_QGIS_REFERENCIA, MAPAS_POR_TERRITORIO, encontrar_carpeta_mapas, CARPETA_MAPAS_QGIS, CARPETA_MAPAS
-from siams.swot import CARPETA_GIFS, GIFS_SWOT_POR_TERRITORIO, GIFS_SWOT_ANTIGUOS, buscar_gif_swot, mostrar_gifs_swot, CARPETA_TARJETAS_SWOT, TARJETAS_SWOT_POR_TERRITORIO, TARJETAS_SWOT_NOMBRES_NUEVOS, buscar_tarjeta_swot, _mostrar_tarjetas_rio_swot, mostrar_tarjetas_swot, CARPETAS_BUSQUEDA_MAPAS, EXTENSIONES_IMAGEN, EXTENSIONES_MAPA
-from siams.clima import series_tendencia_territorio, encontrar_archivo_excel, encontrar_archivo_clima_leticia, ARCHIVO_CLIMA_LETICIA, convertir_fecha_excel, cargar_clima_leticia, ARCHIVO_NASA_TUMACO, ARCHIVO_IDEAM_TUMACO, ARCHIVO_IDEAM_ARAUCA, ARCHIVO_CLIMA_MEDELLIN, ARCHIVO_CLIMA_SAN_ANDRES, ARCHIVO_CLIMA_ARAUCA, ARCHIVO_CLIMA_LA_PAZ, ARCHIVOS_CLIMA_NASA, ARCHIVOS_NASA, ARCHIVOS_IDEAM, archivo_nasa_territorio, cargar_nasa_tumaco, cargar_ideam_tumaco, decisiones_climaticas_ideam, decisiones_climaticas_tumaco, periodo_texto, clima_prototipo
-from siams.cartografia import MAPAS_QGIS_NOMBRES_NUEVOS, buscar_mapa, mostrar_pdf_mapa, _circulo_geografico, mostrar_mapa_interactivo_bogota, mostrar_mapa_interactivo_territorio, mostrar_ficha_tecnica_qgis, mostrar_navegador_ubicacion_bogota, mostrar_navegador_ubicacion_qgis
-from siams.mapbiomas import CARPETA_COBERTURAS, COBERTURAS_POR_TERRITORIO, COLORES_COBERTURAS, encontrar_csv_coberturas, MAPBIOMAS_GIFS_POR_TERRITORIO, MAPBIOMAS_GIFS_NOMBRES_ANTIGUOS, buscar_gif_mapbiomas, _mostrar_gif_mapbiomas, mostrar_presentacion_cobertura_mapbiomas, buscar_csv_natural_antropico, _tipo_natural_antropico, _numero_antnat, cargar_csv_natural_antropico, mostrar_analisis_natural_antropico, cargar_csv_cobertura, preparar_cobertura_nivel, comparar_coberturas, mostrar_resumen_coberturas, mostrar_analisis_coberturas_nivel, mostrar_coberturas_mapbiomas
-from siams.landsat import CARPETA_LANDSAT, COLORES_LANDSAT, carpeta_landsat_sede, inventario_landsat, anio_gif_landsat, leer_csv_landsat, _leer_landsat_si_existe, _tabla_areas_landsat, preparar_gif_landsat_lento, mostrar_landsat_territorio
-from siams.sentinel import CARPETA_SENTINEL, CARPETAS_SENTINEL_POR_TERRITORIO, SENTINEL_ARCHIVOS_POR_TERRITORIO, SENTINEL_DESCRIPCIONES, carpeta_sentinel_territorio, buscar_animaciones_sentinel, _mostrar_gif_sentinel, _panel_sentinel, mostrar_sentinel_territorio
+from siams.componentes import mostrar_semaforo, mostrar_ficha_mapa, interpretacion_nasa, interpretacion_ideam_nasa, archivo_disponible, territorio_actual, mostrar_encabezado, mostrar_tarjeta
+from siams.mapas_datos import MAPAS_UBICACION_QGIS, MAPAS_POR_TERRITORIO, CARPETA_MAPAS
+from siams.swot import mostrar_gifs_swot, mostrar_tarjetas_swot
+from siams.clima import _columna_nasa, series_tendencia_territorio, ARCHIVO_CLIMA_LETICIA, convertir_fecha_excel, cargar_clima_leticia, ARCHIVO_NASA_TUMACO, ARCHIVO_IDEAM_TUMACO, ARCHIVO_IDEAM_ARAUCA, ARCHIVO_CLIMA_MEDELLIN, ARCHIVO_CLIMA_SAN_ANDRES, ARCHIVO_CLIMA_ARAUCA, ARCHIVO_CLIMA_LA_PAZ, ARCHIVOS_CLIMA_NASA, ARCHIVOS_IDEAM, archivo_nasa_territorio, cargar_nasa_tumaco, cargar_ideam_tumaco, decisiones_climaticas_ideam, periodo_texto, clima_prototipo
+from siams.cartografia import buscar_mapa, mostrar_mapa_interactivo_territorio, mostrar_navegador_ubicacion_qgis
+from siams.mapbiomas import COBERTURAS_POR_TERRITORIO, encontrar_csv_coberturas, mostrar_coberturas_mapbiomas
+from siams.landsat import mostrar_landsat_territorio
+from siams.sentinel import mostrar_sentinel_territorio
 from siams.humedad_atmosferica import mostrar_humedad_territorio
 from siams.sedes_2026 import ultima_actualizacion, mostrar_niveles, mostrar_cargar_datos_campo, mostrar_pruebas_bombeo, mostrar_fq_sede, mostrar_fq_bogota, mostrar_isotopos
 FECHA_ACTUALIZACION = ultima_actualizacion(FECHA_ACTUALIZACION_BASE)
 from siams.estados import actualizar_estado_coberturas, actualizar_estado_landsat
-from siams.inicio import obtener_hallazgos_clave, mostrar_mapa_sedes_unal, tabla_disponibilidad, SIAMS_SEDES_PORTADA, CARPETA_FOTOS_SEDES, foto_sede_portada, foto_sede_data_uri, recursos_reales_sede_portada, _fecha_valida_portada, periodo_excel_sede_portada, periodo_csv_mapbiomas_portada, periodos_reales_sede_portada, ir_a_ficha_sede_siams, mostrar_sintesis_sedes_inicio
+from siams.inicio import obtener_hallazgos_clave, mostrar_mapa_sedes_unal, tabla_disponibilidad, mostrar_sintesis_sedes_inicio
 from siams.fuentes_creditos import mostrar_fuentes_y_creditos, mostrar_creditos_institucionales
 from siams.homogeneidad_a1 import renderizar_a1_homogeneidad  # SIAMS_A1_IMPORT
-
-# =========================================================
-# NASA POWER · Compatibilidad A2 y A3 (solo en app.py)
-# Se conservan las fórmulas y los complementos de GRACE e hidrogeoquímica.
-# Los productos NASA semanales reutilizan los lectores existentes.
-# =========================================================
-
-
-def _columna_nasa(df: pd.DataFrame, opciones: tuple[str, ...], hoja: str) -> str:
-    """Reconoce encabezados antiguos y A2/A3 sin confundir variables."""
-    actuales = {normalizar_etiqueta(col): col for col in df.columns}
-    for candidato in opciones:
-        encontrada = actuales.get(normalizar_etiqueta(candidato))
-        if encontrada is not None:
-            return encontrada
-    raise ValueError(
-        f"La hoja {hoja} no tiene ninguna de las columnas esperadas: "
-        + ", ".join(opciones)
-    )
-
-
-@st.cache_data(show_spinner=False)
-def _leer_nasa_climatologia_a2a3(ruta: str, version_archivo: tuple[int, int], tumaco_ideam: bool = False):
-    """Carga regímenes antiguos/A2-A3; no transforma valores numéricos."""
-    p = pd.read_excel(ruta, sheet_name="Regimen_P")
-    t = pd.read_excel(ruta, sheet_name="Regimen_T")
-    hr = pd.read_excel(ruta, sheet_name="Regimen_HR")
-    clim = pd.read_excel(ruta, sheet_name="Climatologia_mensual")
-    indicadores_df = pd.read_excel(ruta, sheet_name="Indicadores")
-
-    col_p = _columna_nasa(p, (
-        "precipitacion_media_mensual_multianual_mm_mes",
-        "precipitacion_media_mensual_mm_mes",
-        "precipitacion_acumulada_mm_mes",
-        "precipitacion_mm_mes",
-        "precipitacion_mm_dia",
-    ), "Regimen_P")
-    # Regimen_P representa la MEDIA de acumulados de cada mes, no lluvia diaria.
-    etiqueta_p = "Precipitación NASA (mm)" if tumaco_ideam else "Precipitación mensual (mm)"
-    p = p[["mes", col_p]].rename(columns={col_p: etiqueta_p})
-
-    temp = {
-        "temperatura_media_C": "Temperatura media NASA (°C)" if tumaco_ideam else "Temperatura media (°C)",
-        "temperatura_maxima_C": "Temperatura máxima NASA (°C)" if tumaco_ideam else "Temperatura máxima (°C)",
-        "temperatura_minima_C": "Temperatura mínima NASA (°C)" if tumaco_ideam else "Temperatura mínima (°C)",
-    }
-    columnas_t = ["mes"]
-    renombrar_t = {}
-    for original, destino in temp.items():
-        if original in t.columns:
-            columnas_t.append(original)
-            renombrar_t[original] = destino
-        elif original == "temperatura_media_C":
-            raise ValueError("Regimen_T no contiene temperatura_media_C")
-    t = t[columnas_t].rename(columns=renombrar_t)
-
-    col_hr = _columna_nasa(hr, ("humedad_relativa_pct",), "Regimen_HR")
-    etiqueta_hr = "Humedad NASA (%)" if tumaco_ideam else "Humedad relativa (%)"
-    hr = hr[["mes", col_hr]].rename(columns={col_hr: etiqueta_hr})
-
-    col_radiacion = _columna_nasa(clim, (
-        "radiacion_solar_media_diaria_MJ_m2_dia",
-        "radiacion_solar_media_MJ_m2_dia",
-        "radiacion_solar_MJ_m2_dia",
-        "radiacion_solar_kWh_m2_dia",
-    ), "Climatologia_mensual")
-    # Los seis Excel de SIAMS se generaron con POWER AG. El campo antiguo decía
-    # kWh, pero el procesamiento original no convirtió el valor entregado en MJ.
-    # La corrección es de ETIQUETA; no se multiplica ni divide la serie.
-    m = " NASA" if tumaco_ideam else ""
-    otras = clim[["mes", "viento_2m_m_s", "presion_superficie_kPa", col_radiacion]].rename(
-        columns={
-            "viento_2m_m_s": f"Viento a 2 m{m} (m/s)",
-            "presion_superficie_kPa": f"Presión{m} (kPa)" if tumaco_ideam else "Presión superficial (kPa)",
-            col_radiacion: f"Radiación{m} (MJ/m²/día)" if tumaco_ideam else "Radiación solar (MJ/m²/día)",
-        }
-    )
-
-    df = p.merge(t, on="mes", how="inner").merge(hr, on="mes", how="inner")
-    df = df.merge(otras, on="mes", how="inner").sort_values("mes").reset_index(drop=True)
-    df["Mes"] = df["mes"].map(dict(enumerate(MESES, start=1)))
-    df = df.drop(columns="mes")
-    orden = ["Mes", etiqueta_p, *renombrar_t.values(), etiqueta_hr, *otras.columns.drop("mes")]
-    df = df[orden]
-
-    indicadores = dict(zip(indicadores_df["Indicador"].astype(str), indicadores_df["Valor"]))
-    for clave in ("Fecha inicial", "Fecha final"):
-        if clave in indicadores:
-            indicadores[clave] = convertir_fecha_excel(indicadores[clave])
-    return df, indicadores
-
-
-def cargar_clima_leticia(ruta_texto: str):
-    """Lector adaptado A2/A3 para todas las sedes NASA sin cambiar clima.py."""
-    archivo = Path(ruta_texto)
-    st_archivo = archivo.stat()
-    return _leer_nasa_climatologia_a2a3(str(archivo), (st_archivo.st_mtime_ns, st_archivo.st_size))
-
-
-def cargar_nasa_tumaco(ruta_texto: str):
-    """Lector compatible NASA POWER + IDEAM para Tumaco y Arauca."""
-    archivo = Path(ruta_texto)
-    st_archivo = archivo.stat()
-    return _leer_nasa_climatologia_a2a3(str(archivo), (st_archivo.st_mtime_ns, st_archivo.st_size), True)
-
 
 _series_tendencia_original = series_tendencia_territorio
 
@@ -263,7 +143,7 @@ def _siams_meses_grace_con_vacios(tabla: pd.DataFrame, columnas: list[str]) -> p
     if tabla.empty or not nombres:
         return pd.DataFrame(columns=["Fecha", *nombres])
     serie = tabla[["Fecha", *nombres]].copy()
-    serie["Fecha"] = pd.to_datetime(serie["Fecha"], errors="coerce")
+    serie["Fecha"] = fechas_mensuales_gws(tabla)
     serie = serie.dropna(subset=["Fecha"])
     if serie.empty:
         return pd.DataFrame(columns=["Fecha", *nombres])
@@ -352,205 +232,34 @@ def mostrar_mapa_imagen(
     if descripcion:
         st.markdown(descripcion)
 
-if ICONO_SIAMS is not None:
-    tipo_logo = "image/png" if ICONO_SIAMS.suffix.casefold() == ".png" else "image/jpeg"
-    logo_base64 = base64.b64encode(ICONO_SIAMS.read_bytes()).decode("ascii")
-    logo_html = (
-        f'<img src="data:{tipo_logo};base64,{logo_base64}" '
-        'alt="Logotipo del Semillero SIAMS">'
-    )
-else:
-    logo_html = '<span class="siams-sidebar-brand__fallback" aria-hidden="true">💧</span>'
-
-st.sidebar.markdown(
-    '<div class="siams-sidebar-brand">'
-    f'<div class="siams-sidebar-brand__logo">{logo_html}</div>'
-    '<div class="siams-sidebar-brand__label">'
-    '<strong>SIAMS</strong>'
-    '<small>Plataforma hidroambiental</small>'
-    '</div></div>',
-    unsafe_allow_html=True,
-)
-
-territorio = st.sidebar.selectbox(
-    "Territorio",
-    ["Bogotá", "Leticia", "Tumaco", "Medellín", "San Andrés", "Arauca", "La Paz", "Chingaza"],
-    key="siams_nav_territorio",
-)
-
-grupo = st.sidebar.selectbox(
-    "Sección principal",
-    [
-        "Inicio",
-        "Territorio",
-        "Clima y datos",
-        "Subsuelo y calidad del agua",
-        "Monitoreo",
-        "Proyecto",
-    ],
-    key="siams_nav_grupo",
-)
-
 from siams.ideam_leticia import mostrar_ideam_leticia
 from siams.ideam_bogota import mostrar_ideam_bogota, mostrar_homogeneidad_bogota
 from siams.precipitacion_satelital import mostrar_precipitacion_satelital
 from siams.ideam_bogota_clima import mostrar_contraste_clima_bogota, agregar_tendencias_ideam_bogota
 
-SUBMENUS = {
-    "Inicio": [
-        "Inicio",
-    ],
-    "Territorio": [
-        "Resumen territorial",
-        "Mapa y territorio",
-        "Hidrología",
-        "Cobertura y relieve",
-        "Landsat",
-        "Origen de humedad atmosférica",
-        "Sentinel-2",
-    ],
-    "Clima y datos": [
-        "Clima",
-        "Análisis de tendencias",
-        "Homogeneidad (A1)",
-        "Estaciones y datos",
-    ],
-    "Subsuelo y calidad del agua": [
-        "Geología",
-        "Hidrogeología",
-        "Agua subterránea (GRACE)",
-        "Hidrogeoquímica",
-        "Pruebas de bombeo",
-        "Isótopos",
-        "Calidad del agua e IRCA",
-    ],
-    "Monitoreo": [
-        "Niveles de agua subterránea",
-        "Cargar datos de campo",
-        "Monitoreo y curvas",
-        "Comparar territorios",
-    ],
-    "Proyecto": [
-        "Metodología",
-        "Fuentes y descargas",
-        "Sobre SIAMS",
-    ],
-}
+from siams.navegacion import mostrar_navegacion
 
-opciones_submenu = SUBMENUS[grupo]
-if grupo == 'Clima y datos' and territorio in ('Leticia', 'Bogotá'):
-    opciones_submenu = list(opciones_submenu)
-    opciones_submenu.insert(opciones_submenu.index('Clima') + 1, 'Precipitación IDEAM')
-# SIAMS_IDEAM_CLIMA_V2
-if grupo == 'Territorio' and territorio == 'Leticia':
-    opciones_submenu = list(opciones_submenu)
-    opciones_submenu.insert(opciones_submenu.index('Hidrología') + 1, 'Río Amazonas (ANA / IDEAM)')
-
-if len(opciones_submenu) == 1:
-    seccion = opciones_submenu[0]
-else:
-    seccion = st.sidebar.radio(
-        "Contenido",
-        opciones_submenu,
-        key=f"siams_nav_contenido_{normalizar_etiqueta(grupo)}",
-    )
-
-st.sidebar.divider()
-
-st.sidebar.caption("Semillero de Investigación de Aguas y Modelación Subterránea")
-st.sidebar.caption("Prototipo académico. Información sujeta a revisión.")
-# Contacto del semillero: componentes nativos para respetar el CSS de SIAMS.
-# El nombre del desarrollador solo aparece en «Sobre SIAMS → Identidad y créditos».
-st.sidebar.markdown("**✉️ Contacto**")
-st.sidebar.caption("Semillero SIAMS")
-st.sidebar.markdown("siamsfi_bog@unal.edu.co")
-st.sidebar.caption("Contacto de la plataforma")
-st.sidebar.markdown("yomontoyaz@unal.edu.co")
-
-st.sidebar.success(f"Versión activa: {VERSION_APP}")
+territorio, grupo, seccion = mostrar_navegacion(ICONO_SIAMS, VERSION_APP)
 
 if MODO_DESARROLLO:
-    with st.sidebar.expander("Diagnóstico de archivos", expanded=False):
-        st.write(f"**Script:** `{Path(__file__).name}`")
-        st.write(f"**Carpeta de mapas temáticos:** `{CARPETA_MAPAS}`")
-        st.write(f"**Raíz del proyecto:** `{CARPETA_PROYECTO}`")
-        st.write(f"**Carpeta Excel:** `{CARPETA_DATOS_HIDRO}`")
-        st.write(f"**Carpeta PDF QGIS:** `{CARPETA_MAPAS_QGIS}`")
-        excel_detectados = sorted(
-            archivo.name for archivo in CARPETA_DATOS_HIDRO.glob("*")
-            if archivo.is_file() and archivo.suffix.casefold() == ".xlsx"
-            and not archivo.name.startswith("~$")
-        )
-        st.write(f"**Excel detectados en {CARPETA_DATOS_HIDRO.name}:**")
-        st.code("\n".join(excel_detectados) if excel_detectados else "Ningún Excel detectado", language=None)
-        archivos_detectados = set()
-        for carpeta_revision in CARPETAS_BUSQUEDA_MAPAS:
-            if carpeta_revision.is_dir():
-                for archivo in carpeta_revision.iterdir():
-                    if archivo.is_file() and archivo.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp", ".pdf"}:
-                        archivos_detectados.add(str(archivo.relative_to(CARPETA_PROYECTO)))
-        st.write("**Mapas detectados:**")
-        st.code("\n".join(sorted(archivos_detectados)) if archivos_detectados else "Ningún mapa detectado", language=None)
-        st.write(f"**Carpeta Landsat:** `{CARPETA_LANDSAT}`")
-        landsat_inv = inventario_landsat(territorio)
-        st.write("**Landsat detectado para la sede:**")
-        st.code(
-            "\n".join([p.name for p in landsat_inv["gifs"]] +
-                      [p.name for p in (landsat_inv["areas"], landsat_inv["control"]) if p is not None])
-            or "Ningún archivo Landsat detectado",
-            language=None,
-        )
-        st.write(f"**Carpeta de coberturas:** `{CARPETA_COBERTURAS}`")
-        csv_detectados = []
-        carpeta_tablas_mapbiomas = CARPETA_PROYECTO / "data/processed/mapbiomas"
-        for config_cob in COBERTURAS_POR_TERRITORIO.values():
-            carpeta_cob = resolver_subcarpeta(carpeta_tablas_mapbiomas, config_cob["carpeta"])
-            if not carpeta_cob.is_dir():
-                carpeta_cob = resolver_subcarpeta(CARPETA_COBERTURAS, config_cob["carpeta"])
-            if carpeta_cob.is_dir():
-                csv_detectados.extend(str(p.relative_to(CARPETA_PROYECTO)) for p in carpeta_cob.iterdir() if p.is_file() and p.suffix.casefold() == ".csv")
-        st.code("\n".join(sorted(csv_detectados)) if csv_detectados else "Ningún CSV de coberturas detectado", language=None)
-        gifs_detectados = []
-        if CARPETA_GIFS.exists() and CARPETA_GIFS.is_dir():
-            gifs_detectados = sorted(
-                archivo.name for archivo in CARPETA_GIFS.iterdir()
-                if archivo.is_file() and archivo.suffix.casefold() == ".gif"
-            )
-        st.write(f"**Carpeta GIF:** `{CARPETA_GIFS}`")
-        st.write("**GIF SWOT detectados:**")
-        st.code("\n".join(gifs_detectados) if gifs_detectados else "Ningún GIF detectado", language=None)
+    from siams.diagnostico_ui import mostrar_diagnostico_archivos
 
-        tarjetas_detectadas = []
-        if CARPETA_TARJETAS_SWOT.exists() and CARPETA_TARJETAS_SWOT.is_dir():
-            tarjetas_detectadas = sorted(
-                archivo.name for archivo in CARPETA_TARJETAS_SWOT.iterdir()
-                if archivo.is_file() and archivo.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp"}
-            )
-        st.write(f"**Carpeta tarjetas SWOT:** `{CARPETA_TARJETAS_SWOT}`")
-        st.write("**Tarjetas SWOT detectadas:**")
-        st.code(
-            "\n".join(tarjetas_detectadas) if tarjetas_detectadas else "Ninguna tarjeta SWOT detectada",
-            language=None,
-        )
-        st.write(f"**NetCDF GWSa:** `{Path(ARCHIVO_GWS).name if ARCHIVO_GWS else 'No encontrado'}`")
-        st.write(f"**Carpeta Sentinel:** `{carpeta_sentinel_territorio(territorio)}`")
-        archivos_sentinel_detectados = buscar_animaciones_sentinel(territorio)
-        lista_sentinel = [
-            f"{anio} · {tipo}: {ruta.name}"
-            for anio, grupo in sorted(archivos_sentinel_detectados.items(), reverse=True)
-            for tipo, ruta in sorted(grupo.items())
-        ]
-        st.code("\n".join(lista_sentinel) if lista_sentinel else "Ningún GIF Sentinel detectado", language=None)
+    mostrar_diagnostico_archivos(territorio, Path(__file__).name)
 
 info = territorio_actual(territorio)
 
 from siams.chingaza import mostrar as mostrar_chingaza
 
+from siams.oga_navegacion import seleccionar_vista, mostrar_vista
+
+vista_oga = seleccionar_vista(st, territorio, seccion)
 if territorio == "Chingaza" and seccion in {"Mapa y territorio", "Clima", "Hidrología", "Estaciones y datos", "Análisis de tendencias", "Geología", "Hidrogeología", "Isótopos", "Homogeneidad (A1)"}:
     mostrar_chingaza(seccion)
 elif territorio == "Chingaza" and seccion in {"Hidrogeoquímica", "Pruebas de bombeo", "Calidad del agua e IRCA", "Niveles de agua subterránea", "Cargar datos de campo", "Monitoreo y curvas"}:
-    st.title(f"{seccion} · Chingaza")
+    cabecera_territorial(st, territorio, seccion, secundaria=vista_oga is not None)
     st.info("Componente pendiente de integración específica y revisión metodológica para Chingaza. No se muestran series de otras sedes.")
+elif mostrar_vista(st, territorio, seccion, vista_oga):
+    pass
 elif seccion == "Inicio":
     mostrar_encabezado(
         "Plataforma hidroambiental SIAMS",
@@ -738,7 +447,7 @@ elif seccion == "Resumen territorial":
 # =========================================================
 
 elif seccion == "Mapa y territorio":
-    st.title(f"🗺️ Ubicación territorial de {territorio}")
+    cabecera_territorial(st, territorio, "Mapa y territorio", 'Cartografía y ubicación de los puntos de estudio.', secundaria=vista_oga is not None)
 
     if territorio in MAPAS_UBICACION_QGIS:
         # Los territorios con tres PDF QGIS se muestran en navegación multiescala.
@@ -769,7 +478,7 @@ elif seccion == "Mapa y territorio":
 # =========================================================
 
 elif seccion == "Clima":
-    st.title(f"🌧️ Clima de {territorio}")
+    cabecera_territorial(st, territorio, "Clima regional", secundaria=vista_oga is not None)
     st.caption("SIAMS · análisis climático por fuente y calidad de datos")
 
     # -----------------------------------------------------
@@ -873,16 +582,9 @@ elif seccion == "Clima":
                     unsafe_allow_html=True,
                 )
 
-                tab_p, tab_t, tab_hr, tab_otras, tab_calidad, tab_tabla = st.tabs([
-                    "Precipitación",
-                    "Temperatura",
-                    "Humedad",
-                    "Viento, presión y radiación",
-                    "Calidad y decisión",
-                    "Tabla y descargas",
-                ])
+                vista_clima_observado = elegir_vista(st, 'Variable o consulta', ['Precipitación', 'Temperatura', 'Humedad', 'Viento, presión y radiación', 'Calidad y decisión', 'Tabla y descargas'], key=f"ux04_clima_observado_{territorio}", estilo='desplegable')
 
-                with tab_p:
+                if vista_clima_observado == 'Precipitación':
                     p_larga = pd.concat([
                         df[["Mes", "Precipitación IDEAM (mm)"]].rename(
                             columns={"Precipitación IDEAM (mm)": "Precipitación (mm)"}
@@ -918,7 +620,7 @@ elif seccion == "Clima":
                         f"El acumulado NASA es {abs(diferencia_p):.1f} % {relacion} que el IDEAM."
                     )
 
-                with tab_t:
+                if vista_clima_observado == 'Temperatura':
                     opciones_t = {
                         "Temperatura media": (
                             "Temperatura media IDEAM (°C)",
@@ -968,7 +670,7 @@ elif seccion == "Clima":
                         + nota_t
                     )
 
-                with tab_hr:
+                if vista_clima_observado == 'Humedad':
                     fig = go.Figure()
                     fig.add_trace(go.Scatter(
                         x=df["Mes"], y=df["Humedad IDEAM (%)"],
@@ -1012,7 +714,7 @@ elif seccion == "Clima":
                             "Por eso se muestran ambas fuentes con advertencia."
                         )
 
-                with tab_otras:
+                if vista_clima_observado == 'Viento, presión y radiación':
                     opciones = {
                         "Viento a 2 m": "Viento a 2 m NASA (m/s)",
                         "Presión superficial": "Presión NASA (kPa)",
@@ -1037,7 +739,7 @@ elif seccion == "Clima":
                         f"de {territorio} no contiene series equivalentes."
                     )
 
-                with tab_calidad:
+                if vista_clima_observado == 'Calidad y decisión':
                     st.subheader("Decisión de uso por variable")
                     st.dataframe(
                         decisiones_climaticas_ideam(control_ideam, territorio),
@@ -1071,7 +773,7 @@ elif seccion == "Clima":
                         hide_index=True,
                     )
 
-                with tab_tabla:
+                if vista_clima_observado == 'Tabla y descargas':
                     st.dataframe(df.round(2), width="stretch", hide_index=True)
 
                     c1, c2 = st.columns(2)
@@ -1180,14 +882,9 @@ elif seccion == "Clima":
                     unsafe_allow_html=True,
                 )
 
-            tab1, tab2, tab3, tab4 = st.tabs([
-                "Precipitación",
-                "Temperatura y humedad",
-                "Viento, presión y radiación",
-                "Tabla y descarga",
-            ])
+            vista_clima_regional = elegir_vista(st, 'Variable o consulta', ['Precipitación', 'Temperatura y humedad', 'Viento, presión y radiación', 'Tabla y descarga'], key=f"ux04_clima_regional_{territorio}", estilo='radio')
 
-            with tab1:
+            if vista_clima_regional == 'Precipitación':
                 fig = px.bar(
                     df,
                     x="Mes",
@@ -1210,7 +907,7 @@ elif seccion == "Clima":
                     f"Mínimo mensual: {mes_min['Mes']} ({mes_min['Precipitación mensual (mm)']:.1f} mm)."
                 )
 
-            with tab2:
+            if vista_clima_regional == 'Temperatura y humedad':
                 fig = go.Figure()
                 fig.add_trace(go.Scatter(
                     x=df["Mes"],
@@ -1256,7 +953,7 @@ elif seccion == "Clima":
                 )
                 st.plotly_chart(fig, width="stretch")
 
-            with tab3:
+            if vista_clima_regional == 'Viento, presión y radiación':
                 columnas_otras = [
                     "Viento a 2 m (m/s)",
                     "Presión superficial (kPa)",
@@ -1280,7 +977,7 @@ elif seccion == "Clima":
                 else:
                     st.info("Estas variables no están disponibles en el archivo procesado.")
 
-            with tab4:
+            if vista_clima_regional == 'Tabla y descarga':
                 st.dataframe(df.round(2), width="stretch", hide_index=True)
                 if datos_reales and archivo_nasa is not None:
                     with open(archivo_nasa, "rb") as archivo_excel:
@@ -1292,9 +989,10 @@ elif seccion == "Clima":
                             key=f"descarga_clima_{territorio}",
                         )
 
-    if territorio == "Bogotá":
+    if territorio == "Bogotá" and vista_oga is None:
         mostrar_contraste_clima_bogota()
-    mostrar_precipitacion_satelital(territorio)
+    if vista_oga is None:
+        mostrar_precipitacion_satelital(territorio)
 
 # =========================================================
 # ANÁLISIS DE TENDENCIAS · MANN-KENDALL + SEN
@@ -1309,7 +1007,7 @@ elif seccion == "Precipitación IDEAM":
         st.info("Selecciona Leticia o Bogotá para consultar precipitación IDEAM.")
 
 elif seccion == "Análisis de tendencias":
-    st.title(f"📈 Análisis de tendencias · {territorio}")
+    cabecera_territorial(st, territorio, "Análisis de tendencias", secundaria=vista_oga is not None)
     st.caption("Mann–Kendall original · Hamed–Rao con autocorrelación · pendiente de Sen")
 
     st.markdown(dedent("""
@@ -1339,12 +1037,18 @@ elif seccion == "Análisis de tendencias":
             )
         else:
             resumen_tendencias = []
+            omitidas_tendencias = []
             for variable, paquete in series_disp.items():
+                frecuencia = frecuencia_climatica(paquete)
+                if frecuencia is None and paquete["agregacion"] == "sum":
+                    omitidas_tendencias.append(f"{variable}: frecuencia sin identificar; no se publica un acumulado anual.")
+                    continue
                 try:
                     anual, res = analizar_serie_tendencia(
-                        paquete["serie"], paquete["agregacion"], alpha=0.05
+                        paquete["serie"], paquete["agregacion"], alpha=0.05, frecuencia=frecuencia
                     )
                     if res is None:
+                        omitidas_tendencias.append(f"{variable}: menos de cinco años válidos.")
                         continue
                     hr = mann_kendall_hamed_rao(anual["Año"], anual["Valor"])
                     resumen_tendencias.append({
@@ -1352,6 +1056,7 @@ elif seccion == "Análisis de tendencias":
                         "Fuente": paquete["fuente"],
                         "Periodo": f"{int(anual['Año'].min())}–{int(anual['Año'].max())}",
                         "Años": len(anual),
+                        "Perfil temporal": frecuencia_climatica(paquete) or "Histórico (75 % típico)",
                         "Tau": res["tau"],
                         "p-value": res["p"],
                         "p Hamed–Rao": hr["p"],
@@ -1360,8 +1065,13 @@ elif seccion == "Análisis de tendencias":
                         "Unidad/año": f"{paquete['unidad']}/año",
                         "Resultado": res["tendencia"],
                     })
-                except Exception:
+                except ValueError:
+                    omitidas_tendencias.append(f"{variable}: verificar frecuencia, fechas y valores de origen.")
                     continue
+            if omitidas_tendencias:
+                with st.expander("Variables no evaluables y motivos"):
+                    for motivo in omitidas_tendencias:
+                        st.caption(motivo)
 
             if not resumen_tendencias:
                 st.warning(
@@ -1434,6 +1144,7 @@ elif seccion == "Análisis de tendencias":
                 )
                 # M5_VISUAL_FIN
 
+                st.caption("Perfil calendario completo: fuentes climáticas con frecuencia declarada; las medias mensuales se ponderan por días. El perfil histórico (75 % típico) se conserva para GRACE y frecuencia no identificada; no garantiza totales anuales completos. Los meses de origen deben estar previamente validados.")
                 st.subheader("Resultados por variable")
                 tabla_tend = df_resumen_tend.copy()
                 tabla_tend["Cambio tras corregir"] = [
@@ -1450,8 +1161,8 @@ elif seccion == "Análisis de tendencias":
                 st.dataframe(tabla_tend, width="stretch", hide_index=True)
                 st.caption(
                     "p-value: Mann–Kendall original. p Hamed–Rao: varianza corregida "
-                    "por autocorrelación de los rangos sin tendencia (hasta 3 rezagos). "
-                    "«No evaluable» indica años no consecutivos o datos insuficientes. "
+                    "por autocorrelación de los rangos sin tendencia (hasta 3 rezagos, con signo). "
+                    "«No evaluable» indica que no se cumplen las condiciones del método. "
                     "La pendiente de Sen no cambia."
                 )
 
@@ -1463,7 +1174,7 @@ elif seccion == "Análisis de tendencias":
                 )
                 paquete = series_disp[seleccion]
                 anual, res = analizar_serie_tendencia(
-                    paquete["serie"], paquete["agregacion"], alpha=0.05
+                    paquete["serie"], paquete["agregacion"], alpha=0.05, frecuencia=frecuencia_climatica(paquete)
                 )
 
                 if res is not None:
@@ -1515,9 +1226,7 @@ elif seccion == "Análisis de tendencias":
 
                     tendencia_sen = res["intercepto"] + res["pendiente"] * anual["Año"].astype(float)
                     fig = go.Figure()
-                    vista_anual = anual
-                    if es_ideam_bogota:
-                        vista_anual = anual.set_index("Año").reindex(range(int(anual["Año"].min()), int(anual["Año"].max()) + 1)).rename_axis("Año").reset_index()
+                    vista_anual = anual.set_index("Año").reindex(range(int(anual["Año"].min()), int(anual["Año"].max()) + 1)).rename_axis("Año").reset_index()
                     fig.add_trace(go.Scatter(
                         x=vista_anual["Año"], y=vista_anual["Valor"],
                         mode="lines+markers", name=seleccion, connectgaps=False,
@@ -1566,7 +1275,7 @@ elif seccion == "Análisis de tendencias":
                 with st.expander("Cómo leer Mann–Kendall, Hamed–Rao y Sen", expanded=False):
                     st.markdown(
                         "**Mann–Kendall** prueba si existe una tendencia monotónica; "
-                        "**Hamed–Rao** ajusta su varianza para considerar autocorrelación temporal; "
+                        "**Hamed–Rao** ajusta su varianza para considerar autocorrelación temporal; puede aumentarla o reducirla; "
                         "**Sen** estima la magnitud del cambio por año. "
                         "El umbral α = 0,05 determina si el p-value es significativo. "
                         "Cuando Hamed–Rao es *No evaluable* no debe interpretarse como ausencia de tendencia. "
@@ -1590,7 +1299,7 @@ elif seccion == "Homogeneidad (A1)":
     elif territorio == "Bogotá":
         mostrar_homogeneidad_bogota()
     else:
-        st.title(f"🌧️ Homogeneidad de series · {territorio}")
+        cabecera_territorial(st, territorio, "Homogeneidad de series", secundaria=vista_oga is not None)
         st.info(
             "El análisis A1 con Pettitt, SNHT y contraste entre estaciones IDEAM "
             "está disponible inicialmente para Tumaco. Para este territorio aún "
@@ -1616,7 +1325,7 @@ elif seccion == "Río Amazonas (ANA / IDEAM)":
     mostrar_ana_leticia()
 
 elif seccion == "Hidrología":
-    st.title(f"💦 Hidrología de {territorio}")
+    cabecera_territorial(st, territorio, "Hidrología territorial", secundaria=vista_oga is not None)
 
     # Animaciones temporales y fichas técnicas SWOT disponibles para Leticia, Tumaco, Medellín y Arauca.
     mostrar_gifs_swot(territorio)
@@ -1698,10 +1407,12 @@ elif seccion == "Hidrología":
         )
 
     elif territorio == "Bogotá":
-        st.info(
-            "Bogotá ya cuenta con el piloto de ubicación multiescala en **Territorio → Mapa y territorio**. "
-            "La cartografía hidrológica temática queda para una siguiente fase."
-        )
+        from siams.bogota_cartografia import mostrar_cartografia
+        vista_distrital = elegir_vista(st, "Consulta territorial", ["Red hidrográfica", "Vulnerabilidad ambiental"], key="bogota_cartografia_hidro", estilo="ambito")
+        if vista_distrital == "Red hidrográfica":
+            mostrar_cartografia(st, ("corrientes", "microcuencas", "subcuencas"), key="bogota_red_hidrica")
+        elif vista_distrital == "Vulnerabilidad ambiental":
+            mostrar_cartografia(st, ("disponibilidad", "calidad", "suelo"), key="bogota_vulnerabilidad")
     else:
         st.info(
             f"El módulo hidrológico de {territorio} ya está habilitado, pero todavía no tiene "
@@ -1713,7 +1424,7 @@ elif seccion == "Hidrología":
 # =========================================================
 
 elif seccion == "Geología":
-    st.title(f"🪨 Geología de {territorio}")
+    cabecera_territorial(st, territorio, "Geología", secundaria=vista_oga is not None)
 
     tab1, tab2, tab3 = st.tabs(
         [
@@ -1779,7 +1490,7 @@ elif seccion == "Geología":
 # =========================================================
 
 elif seccion == "Hidrogeología":
-    st.title(f"💧 Hidrogeología de {territorio}")
+    cabecera_territorial(st, territorio, "Hidrogeología territorial", secundaria=vista_oga is not None)
 
     c1, c2, c3 = st.columns(3)
 
@@ -1811,6 +1522,9 @@ elif seccion == "Hidrogeología":
             "SENA – recurso académico de aguas subterráneas de Leticia",
             "El mapa se incorpora como referencia académica complementaria.",
         )
+    elif territorio == "Bogotá":
+        from siams.bogota_cartografia import mostrar_cartografia
+        mostrar_cartografia(st, ("captaciones",), key="bogota_captaciones")
     elif territorio == "San Andrés":
         st.subheader("Vulnerabilidad del acuífero")
         mostrar_mapa_imagen(
@@ -1870,10 +1584,10 @@ elif seccion == "Agua subterránea (GRACE)":
     # Leticia tiene una vista de síntesis independiente. El GRACE regional original
     # permanece accesible, pero no se duplica a continuación del observatorio.
     if territorio == "Leticia":
-        vista_grace = st.radio(
+        vista_grace = elegir_vista(st,
             "Vista de agua subterránea",
             ["Observatorio de Leticia", "GRACE regional · análisis avanzado"],
-            horizontal=True,
+            estilo="ambito",
             key="siams_grace_vista_leticia",
         )
     else:
@@ -1886,7 +1600,7 @@ elif seccion == "Agua subterránea (GRACE)":
         else:
             mostrar_grace_leticia()
     else:
-        st.title(f"🌐 Agua subterránea satelital · {territorio}")
+        cabecera_territorial(st, territorio, "Agua subterránea satelital", secundaria=vista_oga is not None)
         st.caption("GWSa + índice de sequía de agua subterránea (GGDI) · GRACE/GRACE-FO + GLDAS")
         # SIAMS_CHINGAZA_GRACE_REGIONAL
         if territorio == "Chingaza":
@@ -1978,15 +1692,12 @@ elif seccion == "Agua subterránea (GRACE)":
                         f"periodo: {meta_gws['fecha_inicial']:%Y-%m} a {meta_gws['fecha_final']:%Y-%m}."
                     )
 
-                    tab_serie, tab_clim, tab_ggdi, tab_mapa, tab_metodo = st.tabs([
-                        "Serie histórica",
-                        "Comportamiento mensual",
-                        "GGDI",
-                        "Mapa por fecha",
-                        "Cómo interpretarlo",
-                    ])
+                    vista_grace_regional = elegir_vista(
+                        st, 'Consulta GRACE', ['Serie histórica', 'Comportamiento mensual', 'GGDI', 'Mapa por fecha', 'Cómo interpretarlo'],
+                        key=f'ux04_grace_regional_{territorio}', estilo='desplegable',
+                    )
 
-                    with tab_serie:
+                    if vista_grace_regional == 'Serie histórica':
                         # M10: también en el GRACE ORIGINAL se conservan meses ausentes.
                         serie_grace_viz = _siams_meses_grace_con_vacios(df_gws, ["GWSa (cm)"])
                         fig = go.Figure()
@@ -2022,7 +1733,7 @@ elif seccion == "Agua subterránea (GRACE)":
                             key=f"descargar_gwsa_{territorio}",
                         )
 
-                    with tab_clim:
+                    if vista_grace_regional == 'Comportamiento mensual':
                         clim_gws = climatologia_gws(df_gws)
                         fig = px.bar(
                             clim_gws, x="Mes", y="GWSa (cm)",
@@ -2041,7 +1752,7 @@ elif seccion == "Agua subterránea (GRACE)":
                             f"**{fila_max['Mes']}** ({fila_max['GWSa (cm)']:.2f} cm)."
                         )
 
-                    with tab_ggdi:
+                    if vista_grace_regional == 'GGDI':
                         df_ggdi, meta_ggdi = calcular_ggdi(df_gws)
 
                         if not meta_ggdi.get("disponible", False) or df_ggdi.empty:
@@ -2209,7 +1920,9 @@ elif seccion == "Agua subterránea (GRACE)":
                                 f"y {meta_ggdi['anios']} años disponibles, desde "
                                 f"{meta_ggdi['fecha_inicial']:%Y-%m} hasta "
                                 f"{meta_ggdi['fecha_final']:%Y-%m}. La climatología se calcula "
-                                "por separado para enero, febrero, marzo, etc., usando toda la serie disponible."
+                                "por separado para enero, febrero, marzo, etc., usando toda la serie disponible. "
+                                f"Referencia temporal: {meta_ggdi['referencia_temporal']}. "
+                                f"Registros excluidos por tener una sola observación del mes: {meta_ggdi['registros_sin_referencia']}."
                             )
 
                             with st.expander("Ver cálculo mensual de GWSa → climatología → GSD → GGDI", expanded=False):
@@ -2235,13 +1948,9 @@ elif seccion == "Agua subterránea (GRACE)":
                                 key=f"descargar_ggdi_{territorio}",
                             )
 
-                            st.warning(
-                                "Interpretación del prototipo: se usa el signo del GGDI para distinguir "
-                                "condiciones por encima o por debajo de la referencia mensual. No se agregan "
-                                "categorías arbitrarias de severidad que no estén definidas en la metodología utilizada."
-                            )
+                            st.info(NOTA_GGDI)
 
-                    with tab_mapa:
+                    if vista_grace_regional == 'Mapa por fecha':
                         ds_gws = cargar_dataset_gws(str(ARCHIVO_GWS))
                         fechas = pd.to_datetime(ds_gws["time"].values)
                         etiquetas = [f"{f:%Y-%m}" for f in fechas]
@@ -2277,7 +1986,7 @@ elif seccion == "Agua subterránea (GRACE)":
                             "No debe interpretarse como un mapa de profundidad del acuífero."
                         )
 
-                    with tab_metodo:
+                    if vista_grace_regional == 'Cómo interpretarlo':
                         st.markdown(
                             """
                             La metodología del artículo de Romero y Piña estima GWSa a partir de las
@@ -2314,7 +2023,7 @@ elif seccion == "Hidrogeoquímica":
     if territorio == "Leticia":
         # Calculadora del taller, datos de laboratorio y diagramas.
         if mostrar_hidrogeoquimica is None:
-            st.title("🧪 Hidrogeoquímica de Leticia")
+            cabecera_territorial(st, territorio, "Hidrogeoquímica", secundaria=vista_oga is not None)
             st.warning("No se pudo cargar la calculadora fisicoquímica de SIAMS.")
             st.code(ERROR_MODULO_HIDROGEOQUIMICA, language=None)
             st.caption("Verifica siams/hidrogeoquimica.py, hidrogeoquimica_datos.py e hidrogeoquimica_nucleo.py.")
@@ -2325,7 +2034,7 @@ elif seccion == "Hidrogeoquímica":
     elif territorio == "Bogotá":
         mostrar_fq_bogota()
     else:
-        st.title(f"🧪 Hidrogeoquímica de {territorio}")
+        cabecera_territorial(st, territorio, "Hidrogeoquímica", secundaria=vista_oga is not None)
 
         st.write(
             "Esta sección mostrará puntos de muestreo, parámetros fisicoquímicos y, "
@@ -2387,7 +2096,7 @@ elif seccion == "Cargar datos de campo":
     mostrar_cargar_datos_campo()
 
 elif seccion == "Calidad del agua e IRCA":
-    st.title(f"🚰 Calidad del agua e IRCA – {territorio}")
+    cabecera_territorial(st, territorio, "Calidad del agua e IRCA", secundaria=vista_oga is not None)
 
     st.write(
         "Esta sección presenta la clasificación del riesgo y, cuando existe "
@@ -2403,6 +2112,10 @@ elif seccion == "Calidad del agua e IRCA":
             "la calidad del agua de toda el área municipal.",
         )
 
+    st.info("El IRCA corresponde al agua para consumo humano (Resolución 2115 de 2007). "
+            "El ICA del IDEAM evalúa corrientes superficiales y no se calcula a partir del IRCA. "
+            "Esta sección no calcula el ICA ni certifica potabilidad.")
+
     irca = pd.DataFrame(
         {
             "Clasificación": [
@@ -2413,6 +2126,7 @@ elif seccion == "Calidad del agua e IRCA":
                 "Inviable sanitariamente",
                 "Sin información",
             ],
+            "Intervalo IRCA (%)": ["0–5", "5,1–14", "14,1–35", "35,1–80", "80,1–100", "—"],
             "Representación": [
                 "Verde",
                 "Azul",
@@ -2443,11 +2157,11 @@ elif seccion == "Origen de humedad atmosférica":
     mostrar_humedad_territorio(territorio)
 
 elif seccion == "Sentinel-2":
-    st.title(f"🛰️ Sentinel-2 · {territorio}")
+    cabecera_territorial(st, territorio, "Sentinel-2", secundaria=vista_oga is not None)
     mostrar_sentinel_territorio(territorio)
 
 elif seccion == "Landsat":
-    st.title(f"🛰️ Landsat · {territorio}")
+    cabecera_territorial(st, territorio, "Landsat", secundaria=vista_oga is not None)
     mostrar_landsat_territorio(territorio)
 
 # =========================================================
@@ -2459,25 +2173,26 @@ elif territorio == "Chingaza" and seccion == "Cobertura y relieve":
     mostrar_relieve_chingaza()
 
 elif seccion == "Cobertura y relieve":
-    st.title(f"🌿 Cobertura y relieve de {territorio}")
-    tab_coberturas, tab_cartografia = st.tabs([
-        "Coberturas MapBiomas", "Mapas y relieve"
-    ])
-    with tab_coberturas:
+    cabecera_territorial(st, territorio, "Cobertura y relieve", secundaria=vista_oga is not None)
+    vista_cobertura = elegir_vista(st, 'Ámbito de consulta', ['Coberturas MapBiomas', 'Mapas y relieve'], key=f"ux04_cobertura_{territorio}", estilo='ambito')
+    if vista_cobertura == 'Coberturas MapBiomas':
         mostrar_coberturas_mapbiomas(territorio)
-    with tab_cartografia:
+    if vista_cobertura == 'Mapas y relieve':
         if territorio in {"Leticia", "Tumaco"}:
-            tab1, tab2 = st.tabs(["Cobertura", "Relieve y geomorfología"])
-            with tab1:
+            vista_mapas_relieve = elegir_vista(st, 'Mapa', ['Cobertura', 'Relieve y geomorfología'], key=f"ux04_mapas_relieve_{territorio}", estilo='radio')
+            if vista_mapas_relieve == 'Cobertura':
                 if territorio == "Leticia":
                     mostrar_mapa_imagen("cobertura", "Coberturas de la tierra del municipio de Leticia", "Instituto SINCHI")
                 else:
                     mostrar_mapa_imagen("cobertura", "Cobertura y uso actual de la tierra en la cuenca del río Mira", "CORPONARIÑO – POMCA Río Mira")
-            with tab2:
+            if vista_mapas_relieve == 'Relieve y geomorfología':
                 if territorio == "Leticia":
                     mostrar_mapa_imagen("relieve", "Geomorfología y características generales del relieve del Trapecio Sur", "Instituto SINCHI")
                 else:
                     mostrar_mapa_imagen("relieve", "Distribución de pendientes en la cuenca hidrográfica del río Mira", "CORPONARIÑO – POMCA Río Mira")
+        elif territorio == "Bogotá":
+            from siams.bogota_cartografia import mostrar_cartografia
+            mostrar_cartografia(st, ("coberturas",), key="bogota_cobertura")
         elif territorio == "Medellín":
             st.subheader("Estructura Ecológica Principal")
             mostrar_mapa_imagen(
@@ -2496,7 +2211,7 @@ elif seccion == "Cobertura y relieve":
 # =========================================================
 
 elif seccion == "Estaciones y datos":
-    st.title(f"📚 Estaciones y disponibilidad de datos – {territorio}")
+    cabecera_territorial(st, territorio, "Estaciones y datos", secundaria=vista_oga is not None)
 
     archivo_ideam = ARCHIVOS_IDEAM.get(territorio)
     if territorio in {"Tumaco", "Arauca"} and archivo_ideam is not None:
@@ -2554,13 +2269,9 @@ elif seccion == "Estaciones y datos":
 # =========================================================
 
 elif seccion == "Monitoreo y curvas":
-    st.title(f"📡 Monitoreo y curvas – {territorio}")
+    cabecera_territorial(st, territorio, "Monitoreo y curvas", secundaria=vista_oga is not None)
 
-    st.warning(
-        "Esta sección corresponde al monitoreo con sondas o niveles medidos en campo. "
-        "Cuando no existan series validadas, no se publican gráficas demostrativas. "
-        "El producto satelital GWSa se consulta por separado en Subsuelo y calidad del agua."
-    )
+    st.info(NOTA_MONITOREO)
 
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -2596,7 +2307,7 @@ elif seccion == "Monitoreo y curvas":
 
 elif seccion == "Comparar territorios":
 
-    st.title("⚖️ Comparación climática entre territorios")
+    cabecera_territorial(st, territorio, "Comparación climática entre territorios", secundaria=vista_oga is not None)
 
     st.markdown(
         """
@@ -2899,10 +2610,7 @@ elif seccion == "Comparar territorios":
                 width="stretch",
                 hide_index=True,
             )
-            st.warning(
-                "Las diferencias observadas no deben interpretarse únicamente como diferencias climáticas. "
-                "También influyen la fuente de datos, el periodo de análisis y la escala espacial de cada producto."
-            )
+            st.info(NOTA_COMPARADOR)
     else:
         st.warning(
             "No se encontraron suficientes archivos climáticos para construir la comparación entre territorios."
@@ -2913,7 +2621,7 @@ elif seccion == "Comparar territorios":
 # =========================================================
 
 elif seccion == "Metodología":
-    st.title("🧭 Metodología")
+    cabecera_territorial(st, territorio, "Metodología", secundaria=vista_oga is not None)
 
     pasos = [
         (
@@ -2956,7 +2664,7 @@ elif seccion == "Metodología":
 
 elif seccion == "Fuentes y descargas":
 
-    st.title("📂 Fuentes y descargas")
+    cabecera_territorial(st, territorio, "Fuentes y descargas", secundaria=vista_oga is not None)
 
     tab_archivos, tab_mapas, tab_fuentes, tab_creditos = st.tabs([
         "Archivos de datos", "Estado de mapas", "Inventario de fuentes",

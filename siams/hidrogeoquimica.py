@@ -5,18 +5,20 @@ publicables según autorización comunicada por los responsables del proyecto.
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
 import math
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
+from .ui_territorial import elegir_vista, cabecera_territorial
+from .descargas import csv_descarga
 
+from .graficos import estilo_hidrogeoquimica as _leyenda
 from . import hidrogeoquimica_nucleo as hq
+from .hidrogeoquimica_diagramas import coordenadas_piper, coordenadas_stiff, valores_gibbs
 from .hidrogeoquimica_datos import (
-    BASE, ROOT, RECURSOS, NOMBRES, UNIDADES, IONICOS_REQUERIDOS,
+    BASE, RECURSOS, NOMBRES, UNIDADES, IONICOS_REQUERIDOS,
     analizar, detalle_irca, leer_carga, normalizar_base, parametros_de,
     preparar_manual,
 )
@@ -37,22 +39,10 @@ def _base_incluida() -> pd.DataFrame:
     return normalizar_base(pd.read_csv(BASE, dtype={"informe": str}))
 
 
-def _leyenda(fig, titulo="", eje_x="", eje_y="", alto=410):
-    fig.update_layout(
-        title=dict(text=titulo, font=dict(size=17), x=0),
-        xaxis_title=eje_x, yaxis_title=eje_y,
-        hovermode="closest", height=alto,
-        margin=dict(l=15, r=20, t=68, b=45),
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        legend=dict(orientation="h", y=-0.2, x=0),
-    )
-    fig.update_xaxes(showgrid=True, gridcolor="rgba(125,130,130,0.13)", zeroline=False)
-    fig.update_yaxes(showgrid=True, gridcolor="rgba(125,130,130,0.13)", zeroline=False)
-    return fig
 
 
 def _descarga(data: pd.DataFrame, nombre: str, etiqueta: str, key: str):
-    st.download_button(etiqueta, data=data.to_csv(index=False).encode("utf-8-sig"),
+    st.download_button(etiqueta, data=csv_descarga(data, index=False),
                        file_name=nombre, mime="text/csv", key=key)
 
 
@@ -66,7 +56,7 @@ def _ingreso_manual(territorio):
         st.caption("Una fila por parámetro. Los valores son opcionales; conserva la unidad de la guía. "
                    "Para resultados por debajo del LD, elige el signo '<' e ingresa el límite de detección como valor.")
         codigos=list(dict.fromkeys([row[0] for row in hq.IRCA] + list(IONICOS_REQUERIDOS) +
-                                  ["conductividad", "solidos_totales", "sst"]))
+                                  ["sodio", "potasio", "conductividad", "solidos_totales", "sst"]))
         manual=pd.DataFrame({"parametro":codigos, "nombre": [NOMBRES[x] for x in codigos],
                              "unidad":[UNIDADES[x] for x in codigos],
                              "signo":[""]*len(codigos), "valor":[float("nan")]*len(codigos)})
@@ -109,13 +99,16 @@ def _irca_figura(resumen):
 def _tabla_irca(muestra, alternativo):
     p = parametros_de(muestra, nitratos_en_no3=alternativo)
     if not set(p).intersection({k for k, *_ in hq.IRCA}):
-        return pd.DataFrame(columns=["caracteristica", "puntaje", "estado", "resultado", "límite", "unidad"]), {
-            "irca": float("nan"), "irca_max": float("nan"), "nivel": "No calculable"
+        return pd.DataFrame(columns=["caracteristica", "puntaje", "estado", "signo", "resultado", "mínimo", "máximo", "unidad"]), {
+            "irca": float("nan"), "irca_max": float("nan"), "nivel": "No calculable",
+            "nivel_max": "No calculable", "cobertura_puntaje_pct": 0., "parametros_invalidos": 0
         }
     t,res = detalle_irca(muestra,nitratos_en_no3=alternativo)
     tabla=t[["caracteristica","puntaje","estado"]].copy()
+    tabla["signo"] = t.get("signo", pd.Series(dtype=object))
     tabla["resultado"] = t.get("valor_limite_und", pd.Series(dtype=float))
-    tabla["límite"] = t.get("maximo", pd.Series(dtype=float))
+    tabla["mínimo"] = t.get("minimo", pd.Series(dtype=float))
+    tabla["máximo"] = t.get("maximo", pd.Series(dtype=float))
     tabla["unidad"] = t.get("unidad", pd.Series(dtype=object))
     return tabla,res
 
@@ -131,10 +124,11 @@ def _iones(df, ids, alternativo, regla_ld):
             b=hq.balance(p,regla_ld); m=b["meq"]
             v={"id_muestra":id_muestra, "informe":str(sub.iloc[0].informe),
                "grupo":str(sub.iloc[0].grupo_punto),
-               "Ca":m["Ca"], "Mg":m["Mg"], "NaK":b["nak_dif_meq"],
+               "Ca":m["Ca"], "Mg":m["Mg"], "NaK":b["nak_usado_meq"], "origen_nak":b["origen_nak"],
                "HCO3":m["HCO3"] + m["CO3"], "Cl":m["Cl"] + m["NO3"] + m["F"],
                "SO4":m["SO4"], "error":b["error_pct"]}
-            if all(math.isfinite(float(x)) for x in (v["Ca"],v["Mg"],v["NaK"],v["HCO3"],v["Cl"],v["SO4"])):
+            if (all(math.isfinite(float(x)) and x >= 0 for x in (v["Ca"],v["Mg"],v["NaK"],v["HCO3"],v["Cl"],v["SO4"]))
+                    and v["Ca"]+v["Mg"]+v["NaK"] > 0 and v["HCO3"]+v["Cl"]+v["SO4"] > 0):
                 filas.append(v)
         except (ValueError,TypeError,ZeroDivisionError,OverflowError):
             continue
@@ -151,75 +145,57 @@ def _piper(iones):
         fig.add_trace(go.Scatter(x=[x for x,y in poly],y=[y for x,y in poly],mode="lines",
                                  line=dict(color=GRIS,width=1.4),showlegend=False,hoverinfo="skip"))
     for i, r in enumerate(iones.itertuples()):
-        sc=r.Ca+r.Mg+r.NaK; sa=r.HCO3+r.Cl+r.SO4
-        if sc<=0 or sa<=0:continue
-        pc=(r.NaK/sc+r.Mg/sc/2,r.Mg/sc*H)
-        pa=(off+r.Cl/sa+r.SO4/sa/2,r.SO4/sa*H)
-        t2=(pa[0]-pc[0])-(pa[1]-pc[1])/(2*H)
-        t1=t2+(pa[1]-pc[1])/H
-        pdia=(pc[0]+.5*t1,pc[1]+H*t1)
+        pc, pa, pdia = coordenadas_piper(r.Ca, r.Mg, r.NaK, r.HCO3, r.Cl, r.SO4, off)
         c=PALETA[i%len(PALETA)]
         fig.add_trace(go.Scatter(x=[pc[0],pa[0],pdia[0]],y=[pc[1],pa[1],pdia[1]],
                                  mode="markers",marker=dict(size=10,color=c,symbol=["circle","square","diamond"]),
-                                 name=r.informe,customdata=[r.grupo]*3,
-                                 hovertemplate="Informe "+r.informe+"<br>Grupo %{customdata}<extra></extra>"))
-    for x,y,t in [(0,-.09,"Ca²⁺"),(1,-.09,"Na⁺+K⁺*"),(.5,H+.05,"Mg²⁺"),
+                                 name=f"{r.informe} ({r.origen_nak})",customdata=[r.grupo]*3,
+                                 hovertemplate="Informe "+r.informe+"<br>Na/K: "+r.origen_nak+"<br>Grupo %{customdata}<extra></extra>"))
+    for x,y,t in [(0,-.09,"Ca²⁺"),(1,-.09,"Na⁺+K⁺"),(.5,H+.05,"Mg²⁺"),
                   (off,-.09,"HCO₃⁻+CO₃²⁻"),(off+1,-.09,"Cl⁻+NO₃⁻+F⁻"),(off+.5,H+.05,"SO₄²⁻")]:
         fig.add_annotation(x=x,y=y,text=t,showarrow=False,font=dict(size=11))
-    _leyenda(fig,"Piper · composición iónica (Na⁺+K⁺ estimados*)","","",520)
+    _leyenda(fig,"Piper · composición iónica","","",520)
     fig.update_xaxes(visible=False,range=[-.2,off+1.2],scaleanchor="y",scaleratio=1)
     fig.update_yaxes(visible=False,range=[-.2,2*H+.35])
     return fig
 
 
-def _stiff(r):
+def _stiff(r, limite=None):
     fig=go.Figure()
     # Stiff: cationes a la izquierda, aniones a la derecha en meq/L.
-    xl=[-r.NaK,-r.Ca,-r.Mg]; xr=[r.Cl,r.HCO3,r.SO4]; ys=[2,1,0]
-    fig.add_trace(go.Scatter(x=xl+xr[::-1]+[xl[0]],y=ys+ys[::-1]+[ys[0]],
+    x, y = coordenadas_stiff(r.Ca, r.Mg, r.NaK, r.HCO3, r.Cl, r.SO4)
+    fig.add_trace(go.Scatter(x=x,y=y,
                              fill="toself",mode="lines+markers",line=dict(color=VERDE,width=2),
                              fillcolor="rgba(20,108,92,0.19)",showlegend=False,
                              hovertemplate="%{x:.3f} meq/L<extra></extra>"))
     fig.add_vline(x=0,line_dash="dash",line_color=GRIS)
-    _leyenda(fig,"Stiff · informe "+r.informe,"Cationes ← meq/L → Aniones","",400)
-    lim=max([abs(x) for x in xl+xr])*1.25
-    fig.update_xaxes(range=[-lim,lim]); fig.update_yaxes(tickvals=[2,1,0],ticktext=["Na+K* / Cl+NO3+F","Ca / HCO3+CO3","Mg / SO4"],range=[-.3,2.3])
+    _leyenda(fig,"Stiff · informe "+r.informe+" ("+r.origen_nak+")","Cationes ← meq/L → Aniones","",400)
+    lim=max(abs(v) for v in x)*1.25 if limite is None else limite
+    lim = lim if lim > 0 else 1
+    fig.update_xaxes(range=[-lim,lim]); fig.update_yaxes(tickvals=[2,1,0],ticktext=["Na+K / Cl+NO3+F","Ca / HCO3+CO3","Mg / SO4"],range=[-.3,2.3])
     return fig
 
 
-def _gibbs(df, iones, alternativo):
-    fig=make_subplots(rows=1,cols=2,subplot_titles=["Catiónico: (Na+K*)/(Na+K*+Ca)","Aniónico: Cl/(Cl+HCO₃)"])
-    env=ROOT / "data/processed/hidrogeoquimica" / "gibbs_envelope.json"
-    if not env.is_file():
-        env=ROOT / "Datos_Hidrogeoquimica" / "gibbs_envelope.json"
-    if env.is_file():
-        envolvente=json.loads(env.read_text(encoding="utf-8"))
-        for col,clave in [(1,"cation"),(2,"anion")]:
-            for segmento in envolvente.get(clave,[]):
-                fig.add_trace(go.Scatter(x=[p[0] for p in segmento],y=[p[1] for p in segmento],
-                                         mode="lines",line=dict(color=GRIS,dash="dot",width=1),
-                                         showlegend=False,hoverinfo="skip"),row=1,col=col)
+def _gibbs(df, iones, alternativo, regla_ld):
+    fig=make_subplots(rows=1,cols=2,subplot_titles=["Catiónico: (Na+K)/(Na+K+Ca)","Aniónico: Cl/(Cl+HCO₃)"])
+    # La envolvente histórica no se superpone hasta validar su base de unidades.
     cuentas=0
     for j, r in enumerate(iones.itertuples()):
         m=df[df.id_muestra == r.id_muestra]
         p=parametros_de(m,nitratos_en_no3=alternativo)
-        if not {"solidos_totales","sst"}.issubset(p):continue
-        solidos=hq.valor_calculo(*p["solidos_totales"])-hq.valor_calculo(*p["sst"])
-        if solidos<=0: continue
         try:
-            ion=p["cloruros"][1]/hq.peq("Cl")
-            alc=r.HCO3
-            cat=r.NaK/(r.NaK+r.Ca/2) if r.NaK+r.Ca/2>0 else float("nan")
-            an=ion/(ion+alc) if ion+alc>0 else float("nan")
+            valores = valores_gibbs(p, hq.balance(p, regla_ld), regla_ld)
+            if valores is None: continue
+            cat, an, solidos = valores
             for col,x in [(1,cat),(2,an)]:
                 if math.isfinite(x):
-                    fig.add_trace(go.Scatter(x=[x],y=[solidos],mode="markers",name=r.informe,
+                    fig.add_trace(go.Scatter(x=[x],y=[solidos],mode="markers",name=f"{r.informe} ({r.origen_nak})",
                                              marker=dict(color=PALETA[j%len(PALETA)],size=10),
                                              showlegend=(col==1),hovertemplate=r.informe+"<br>SDT≈%{y:.2f} mg/L<extra></extra>"),row=1,col=col)
                     cuentas+=1
-        except (TypeError,ValueError,ZeroDivisionError): continue
-    _leyenda(fig,"Gibbs · clasificación orientativa (SDT≈ST−SST)","Razón molar (aprox.)","SDT (mg/L)",450)
-    fig.update_xaxes(range=[0,1]);fig.update_yaxes(type="log",range=[0,5])
+        except (TypeError,ValueError,ZeroDivisionError,OverflowError): continue
+    _leyenda(fig,"Gibbs · razones molares exploratorias (SDT≈ST−SST)","Razón molar (aprox.)","SDT (mg/L)",450)
+    fig.update_xaxes(range=[0,1]);fig.update_yaxes(type="log")
     return fig, cuentas
 
 
@@ -273,22 +249,23 @@ def _series(df):
 
 
 def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
-    st.title(f"🧪 Hidrogeoquímica · {territorio}")
+    cabecera_territorial(st, territorio, "Hidrogeoquímica")
     st.caption("SIAMS · Datos de laboratorio, cálculos reproducibles y diagramas interactivos")
-    st.markdown(
-        "**¿Para qué sirve este apartado?** Permite conocer qué características "
-        "tiene el agua analizada en el laboratorio y explorar posibles diferencias "
-        "entre muestras. Por ejemplo, puedes revisar su acidez, sales, turbiedad "
-        "y los parámetros disponibles para una evaluación de calidad."
-    )
-    st.markdown(
-        '<div class="soft-box"><strong>Empieza en tres pasos:</strong> '
-        '<strong>1.</strong> Usa la base de Leticia, sube un Excel/CSV o ingresa una muestra. '
-        '<strong>2.</strong> Revisa el panorama general y elige una muestra en la calculadora. '
-        '<strong>3.</strong> Explora los diagramas y las comparaciones, leyendo las notas '
-        'de interpretación debajo de cada gráfica.</div>',
-        unsafe_allow_html=True,
-    )
+    with st.expander("Guía de uso y primeros pasos", expanded=False):
+        st.markdown(
+            "**¿Para qué sirve este apartado?** Permite conocer qué características "
+            "tiene el agua analizada en el laboratorio y explorar posibles diferencias "
+            "entre muestras. Por ejemplo, puedes revisar su acidez, sales, turbiedad "
+            "y los parámetros disponibles para una evaluación de calidad."
+        )
+        st.markdown(
+            '<div class="soft-box"><strong>Empieza en tres pasos:</strong> '
+            '<strong>1.</strong> Usa la base de Leticia, sube un Excel/CSV o ingresa una muestra. '
+            '<strong>2.</strong> Revisa el panorama general y elige una muestra en la calculadora. '
+            '<strong>3.</strong> Explora los diagramas y las comparaciones, leyendo las notas '
+            'de interpretación debajo de cada gráfica.</div>',
+            unsafe_allow_html=True,
+        )
     with st.expander("Diccionario rápido: palabras que encontrarás aquí", expanded=False):
         st.markdown(
             "**pH:** indica si el agua es ácida, neutra o básica. Un valor bajo "
@@ -304,7 +281,10 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             "de su límite de detección: no significa necesariamente cero."
         )
     st.info("El IRCA de esta sección se presenta como ejercicio de evaluación sobre muestras individuales de agua cruda: "
-            "no constituye una declaración de potabilidad ni una evaluación oficial de un sistema de suministro.")
+            "no constituye una declaración de potabilidad ni una evaluación oficial de un sistema de suministro. "
+            "Solo incluye características del Cuadro 6 disponibles; no aplica las reglas especiales del art. 13 "
+            "para sustancias de los arts. 5 y 8 ni Giardia/Cryptosporidium. Los límites microbiológicos "
+            "dependen de la técnica; se mantiene el criterio conservador de cero sin validación del método.")
     fuentes=["Base de Leticia (informes del taller)","Cargar CSV / Excel", "Ingreso manual"]
     preferida=0 if territorio=="Leticia" else 1
     fuente=st.radio("Fuente de información",fuentes,index=preferida,horizontal=True,key="siams_fq_fuente")
@@ -365,8 +345,8 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
     )
     if df.bandera.fillna("").astype(str).str.strip().ne("").any():
         st.warning("La base trae observaciones metodológicas. Revisa fechas, tipo de muestra, identificación de puntos y unidades antes de interpretar conclusiones.")
-    tabs=st.tabs(["📊 Panorama", "🧪 Calculadora y muestra", "📐 Diagramas", "📈 Evolución", "📁 Datos y método"])
-    with tabs[0]:
+    vista_fq_vista = elegir_vista(st, 'Consulta', ['📊 Panorama', '🧪 Calculadora y muestra', '📐 Diagramas', '📈 Evolución', '📁 Datos y método'], key=f"ux04_fq_vista_{territorio}", estilo='desplegable')
+    if vista_fq_vista == '📊 Panorama':
         st.subheader("Indicadores por muestra")
         st.markdown(
             "**¿Qué estoy viendo?** Cada barra representa el **IRCA base** calculado "
@@ -391,7 +371,7 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
                 "una red de abastecimiento. Si los rombos están lejos de sus barras, "
                 "la incertidumbre por resultados no concluyentes es mayor."
             )
-        st.dataframe(resultado[["informe","sede","grupo_punto","fecha_uso","irca","irca_max","nivel","error_balance_pct"]],hide_index=True,width="stretch")
+        st.dataframe(resultado[["informe","sede","grupo_punto","fecha_uso","irca","irca_max","nivel","nivel_max","cobertura_puntaje_pct","parametros_irca_invalidos","error_balance_pct","origen_nak","nak_usado_meq"]],hide_index=True,width="stretch")
         ce=resultado.dropna(subset=["CE_medida","CE_estimada"])
         if not ce.empty:
             st.markdown(
@@ -408,8 +388,8 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             fig.add_trace(go.Scatter(x=[0,vmax],y=[0,vmax],mode="lines",line=dict(color=GRIS,dash="dash"),name="Referencia 1:1"))
             _leyenda(fig,"Control exploratorio: conductividad estimada y medida","CE medida (µS/cm)","CE estimada (µS/cm)")
             st.plotly_chart(fig,width="stretch")
-            st.caption("La CE estimada por conductividades iónicas límite es una comprobación aproximada, no un sustituto de la medición; Na⁺+K⁺ se infieren cuando faltan.")
-    with tabs[1]:
+            st.caption("La CE estimada por conductividades iónicas límite es una comprobación aproximada, no un sustituto de la medición; Na⁺+K⁺ se usan según su procedencia; si ambos faltan y el cierre lo permite, se infieren suponiendo Na para la CE.")
+    if vista_fq_vista == '🧪 Calculadora y muestra':
         st.markdown(
             "**Vamos muestra por muestra.** Aquí puedes identificar qué "
             "parámetros cumplen los criterios usados, cuáles no y cuáles quedaron "
@@ -426,8 +406,11 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
         a.metric("IRCA base",f"{ir['irca']:.1f}%" if math.isfinite(ir['irca']) else "No calculable")
         b.metric("IRCA superior",f"{ir['irca_max']:.1f}%" if math.isfinite(ir['irca_max']) else "No calculable")
         c.metric("Clasificación base",ir["nivel"])
-        st.caption("Cálculo: IRCA = 100 × (Σ puntajes de características no conformes) / (Σ puntajes analizados). "
-                   "El límite superior añade las características no concluyentes por <LD.")
+        st.caption(f"Cobertura del puntaje del Cuadro 6: {ir['cobertura_puntaje_pct']:.1f}% · "
+                   f"Clasificación superior: {ir['nivel_max']} · Resultados inválidos: {ir['parametros_invalidos']}.")
+        st.caption("Cálculo: IRCA = 100 × (Σ puntajes de características no conformes) / (Σ puntajes evaluables). "
+                   "El límite superior añade las características no concluyentes por <LD; no representa "
+                   "incertidumbre por parámetros no analizados ni un límite del IRCA sanitario completo.")
         if math.isfinite(ir["irca"]):
             st.markdown(
                 f"**Interpretación de esta muestra:** el **IRCA base de {ir['irca']:.1f}%** "
@@ -443,7 +426,7 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             "**Cómo leer la tabla:** 'cumple' = está dentro del límite usado; "
             "'no cumple' = lo supera o queda fuera de él; 'no concluyente' = "
             "el resultado no permite decidir; 'no analizado' = no hay medición "
-            "de ese parámetro en el informe."
+            "de ese parámetro en el informe; 'no válido' = resultado no evaluable, excluido del puntaje."
         )
         st.dataframe(tabla,width="stretch",hide_index=True)
         st.markdown("**Alcalinidad y balance iónico**")
@@ -459,14 +442,18 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
                      f"carbonato: **{seleccion.co3_mg:.4f} mg/L CO₃²⁻**.")
         else: st.info("Para especiación se requiere pH y alcalinidad.")
         if pd.notna(seleccion.error_balance_pct):
-            st.write(f"Error de balance iónico, antes de añadir Na⁺+K⁺ estimados: **{seleccion.error_balance_pct:.1f}%**; "
-                     f"Na⁺+K⁺ inferidos por diferencia: **{seleccion.nak_inferido_meq:.3f} meq/L**.")
+            st.write(f"Error de balance de los iones disponibles: **{seleccion.error_balance_pct:.1f}%**.")
+            st.write(f"Procedencia Na⁺+K⁺: **{seleccion.origen_nak}**.")
+            if pd.notna(seleccion.nak_usado_meq):
+                st.write(f"Na⁺+K⁺ usados: **{seleccion.nak_usado_meq:.3f} meq/L**.")
             if abs(seleccion.error_balance_pct)>10:
-                st.warning("Desequilibrio iónico elevado; no interpretes Na⁺+K⁺ inferidos como un análisis de laboratorio.")
-        else: st.info("El balance requiere pH, alcalinidad, durezas cálcica y magnésica, Cl⁻, SO₄²⁻, nitratos y fluoruros.")
-        st.caption("Na⁺ y K⁺ no se midieron en estos informes; el balance con Na⁺+K⁺ inferidos por diferencia no sirve como validación independiente.")
+                st.warning("Desequilibrio iónico elevado; revisar los resultados y la procedencia de Na⁺+K⁺.")
+            if seleccion.origen_nak in ("incompleto", "no_inferible"):
+                st.warning("No se puede completar Na⁺+K⁺ con los datos disponibles; no se generan diagramas para esta muestra.")
+        else: st.info("El balance requiere pH, alcalinidad, durezas cálcica y magnésica, Cl⁻, SO₄²⁻, nitratos y fluoruros, con cargas no nulas.")
+        st.caption("Si ambos Na⁺ y K⁺ están reportados se utilizan sus valores (aplicando la regla LD cuando corresponda). Si ambos faltan, el cierre por diferencia es exploratorio y no valida el análisis. Si falta solo uno, no se completa por diferencia.")
         st.dataframe(muestra[["parametro","valor","signo","unidad","metodo","bandera"]],hide_index=True,width="stretch")
-    with tabs[2]:
+    if vista_fq_vista == '📐 Diagramas':
         st.subheader("Diagramas hidrogeoquímicos")
         st.markdown(
             "**¿Para qué sirven estos dibujos?** Son maneras de resumir qué "
@@ -474,11 +461,14 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             "tienen composiciones parecidas, pero no permiten afirmar por sí "
             "solos que el agua sea potable o que tenga un origen geológico concreto."
         )
-        st.caption("Se utilizan equivalentes iónicos. La concentración Na⁺+K⁺* se infiere por diferencia, y Cl incluye NO₃⁻ y F⁻ en el agrupamiento de Piper/Stiff. "
+        st.caption("Se utilizan equivalentes iónicos. La procedencia de Na⁺+K⁺ se distingue por muestra, y Cl incluye NO₃⁻ y F⁻ en el agrupamiento de Piper/Stiff. "
                    "Los diagramas son exploratorios, no sustituyen mediciones completas de iones mayoritarios.")
         todos=resultado.id_muestra.tolist()
         elegidos=st.multiselect("Muestras incluidas",todos,default=todos[:min(len(todos),9)],key="siams_fq_elegir_diagramas")
         iones=_iones(df,elegidos,alternativo,regla_ld)
+        omitidos = len(elegidos) - len(iones)
+        if omitidos:
+            st.info(f"{omitidos} muestras seleccionadas no tienen información iónica suficiente o físicamente coherente para los diagramas. Consulta el resumen y la procedencia Na/K.")
         if iones.empty:
             st.warning("No hay muestras con el conjunto iónico requerido para generar diagramas.")
         else:
@@ -486,8 +476,8 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
                 "**Piper · cómo leerlo:** cada muestra aparece como puntos en "
                 "triángulos (cationes a la izquierda y aniones a la derecha) "
                 "y en un rombo central. Puntos cercanos pueden representar "
-                "composiciones iónicas parecidas. **Aquí falta Na⁺/K⁺ medido**, "
-                "por lo que la comparación es orientativa."
+                "composiciones iónicas parecidas. Las muestras con Na⁺/K⁺ inferidos "
+                "o bajo LD son exploratorias; consulta la procedencia y el error de balance."
             )
             st.plotly_chart(_piper(iones),width="stretch")
             st.markdown(
@@ -497,7 +487,9 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
                 "del grupo representado. Su contorno ayuda a comparar muestras."
             )
             inf=st.selectbox("Muestra para el diagrama Stiff",iones.id_muestra.tolist(),key="siams_fq_stiff")
-            st.plotly_chart(_stiff(iones.loc[iones.id_muestra==inf].iloc[0]),width="stretch")
+            limite_stiff = 1.25 * float(iones[["Ca", "Mg", "NaK", "HCO3", "Cl", "SO4"]].max().max())
+            st.caption("Escala horizontal común para las muestras seleccionadas (meq/L).")
+            st.plotly_chart(_stiff(iones.loc[iones.id_muestra==inf].iloc[0], limite_stiff),width="stretch")
             st.markdown(
                 "**Gibbs · cómo leerlo:** compara proporciones de algunos iones "
                 "con una estimación de sólidos disueltos. Se usa para explorar "
@@ -505,10 +497,11 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
                 "no para demostrar una causa. En estos datos el contenido "
                 "disuelto es aproximado (sólidos totales menos suspendidos)."
             )
-            g,cuenta=_gibbs(df,iones,alternativo)
+            st.caption("Variante molar con Na+K; no se muestran envolventes históricas hasta validar sus unidades y procedencia. Se aplica la regla LD seleccionada a los sólidos y los iones.")
+            g,cuenta=_gibbs(df,iones,alternativo,regla_ld)
             if cuenta: st.plotly_chart(g,width="stretch")
-            else: st.info("No hay sólidos totales y suspendidos suficientes para Gibbs.")
-    with tabs[3]:
+            else: st.info("No hay muestras con SDT aproximado positivo y razones iónicas calculables para Gibbs.")
+    if vista_fq_vista == '📈 Evolución':
         st.markdown(
             "**¿Ha cambiado el agua con el tiempo?** Selecciona un parámetro "
             "para comparar sus mediciones entre campañas. Cada color es un "
@@ -517,7 +510,7 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             "estadística ni un cambio permanente."
         )
         _series(df)
-    with tabs[4]:
+    if vista_fq_vista == '📁 Datos y método':
         st.subheader("Base consolidada y trazabilidad")
         st.markdown(
             "**¿Por qué es importante guardar los datos?** Porque una gráfica "

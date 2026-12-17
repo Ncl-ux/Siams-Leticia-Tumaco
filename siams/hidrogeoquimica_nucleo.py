@@ -48,6 +48,8 @@ assert abs(sum(r[2] for r in IRCA) - 100) < 1e-9
 NIVELES = [(5, 'Sin riesgo'), (14, 'Bajo'), (35, 'Medio'), (80, 'Alto'), (100, 'Inviable sanitariamente')]
 
 def nivel(irca):
+    if not math.isfinite(irca) or not 0 <= irca <= 100:
+        return 'No calculable'
     # Cuadro 7: 0–5; 5,1–14; 14,1–35; 35,1–80; 80,1–100 (se usa el límite superior inclusivo)
     for tope, n in NIVELES:
         if irca <= tope + 1e-9: return n
@@ -69,14 +71,22 @@ def evaluar(codigo, signo, valor):
     fila = next(r for r in IRCA if r[0] == codigo)
     _, _, _, vmin, vmax, _, conv = fila
     v = valor * conv
-    if signo == '<':           # el valor real está entre 0 y el LD
-        if vmin is not None: return 'no concluyente', v
+    if signo not in ('', '<') or not math.isfinite(v) or v < 0 or (signo == '<' and v == 0):
+        return 'no válido', v
+    if signo == '<':           # intervalo [0, LD), no reemplazar por LD/2
+        # La carga histórica normaliza <= a <; conservar incertidumbre en igualdad.
+        if vmin is not None:
+            return ('no cumple' if v < vmin else 'no concluyente'), v
         return ('cumple' if v <= vmax else 'no concluyente'), v
     ok = (vmin is None or v >= vmin) and (vmax is None or v <= vmax)
     return ('cumple' if ok else 'no cumple'), v
 
 def irca_muestra(params):
-    """params: dict codigo -> (signo, valor). Devuelve tabla y resumen."""
+    """IRCA académico parcial (Cuadro 6), no certificación sanitaria.
+
+    Los límites base/superior solo abarcan parámetros evaluables y censura;
+    no incorporan los parámetros ausentes ni las reglas especiales del art. 13.
+    """
     filas = []
     for cod, nom, pts, vmin, vmax, und, conv in IRCA:
         if cod not in params:
@@ -86,12 +96,14 @@ def irca_muestra(params):
         filas.append(dict(codigo=cod, caracteristica=nom, puntaje=pts, signo=sg, valor_limite_und=v,
                           minimo=vmin, maximo=vmax, unidad=und, estado=est))
     t = pd.DataFrame(filas)
-    an = t[t.estado != 'no analizado']
+    an = t[t.estado.isin(['cumple', 'no cumple', 'no concluyente'])]
     den = an.puntaje.sum()
     nc = an[an.estado == 'no cumple'].puntaje.sum()
     ninc = an[an.estado == 'no concluyente'].puntaje.sum()
-    base = 100 * nc / den; maxi = 100 * (nc + ninc) / den
+    base = 100 * nc / den if den else float('nan')
+    maxi = 100 * (nc + ninc) / den if den else float('nan')
     return t, dict(suma_analizadas=den, suma_no_cumple=nc, suma_no_concluyente=ninc,
+                   cobertura_puntaje_pct=float(den), parametros_invalidos=int((t.estado == 'no válido').sum()),
                    irca=round(base, 1), nivel=nivel(round(base, 1)),
                    irca_max=round(maxi, 1), nivel_max=nivel(round(maxi, 1)))
 
@@ -100,6 +112,8 @@ def carbonatos(ph, alc_caco3, pk1=PK1, pk2=PK2, pkw=PKW):
     H = 10 ** -ph; K1, K2, Kw = 10 ** -pk1, 10 ** -pk2, 10 ** -pkw
     alk = alc_caco3 / PEQ_CACO3 / 1000          # eq/L
     hco3 = (alk - Kw / H + H) / (1 + 2 * K2 / H)  # mol/L
+    if not math.isfinite(hco3) or hco3 < 0:
+        raise ValueError('Alcalinidad y pH incompatibles con la especiación de carbonatos')
     co3 = hco3 * K2 / H
     co2 = hco3 * H / K1
     return dict(alk_meq=alk * 1000, H_meq=H * 1000, hco3_mmol=hco3 * 1000, co3_mmol=co3 * 1000,
@@ -123,12 +137,37 @@ def balance(p, regla='LD/2'):
         'Cl': g('cloruros') / peq('Cl'), 'SO4': g('sulfatos') / peq('SO4'),
         'NO3': g('nitratos_n') * F_N_NO3 / peq('NO3'), 'F': g('fluoruros') / peq('F'),
     }
+    if any(not math.isfinite(v) or v < 0 for v in meq.values()):
+        raise ValueError('Concentraciones iónicas inválidas')
     cat = meq['Ca'] + meq['Mg']
-    an = meq['HCO3'] + meq['CO3'] + meq['Cl'] + meq['SO4'] + meq['NO3'] + meq['F']
-    err = 100 * (cat - an) / (cat + an)
-    nak = max(an - cat, 0.0)
-    ce_est = (meq['Ca'] * LAMBDA['Ca'] + meq['Mg'] * LAMBDA['Mg'] + nak * LAMBDA['Na'] + meq['HCO3'] * LAMBDA['HCO3']
+    an = sum(meq[k] for k in ('HCO3', 'CO3', 'Cl', 'SO4', 'NO3', 'F'))
+    # No sustituir resultados de laboratorio por un cierre forzado.
+    presentes = [k for k in ('sodio', 'potasio') if k in p]
+    for codigo, ion in (('sodio', 'Na'), ('potasio', 'K')):
+        if codigo in p:
+            meq[ion] = g(codigo) / peq(ion)
+            if not math.isfinite(meq[ion]) or meq[ion] < 0:
+                raise ValueError('Na/K inválido')
+            cat += meq[ion]
+    err = 100 * (cat - an) / (cat + an) if cat + an > 0 else float('nan')
+    nak = float('nan')
+    nak_inferido = float('nan')
+    ce_nak = float('nan')
+    if len(presentes) == 2:
+        modo = 'reportado_LD' if any(p[k][0] == '<' for k in presentes) else 'medido'
+        nak = meq['Na'] + meq['K']
+        ce_nak = meq['Na'] * LAMBDA['Na'] + meq['K'] * LAMBDA['K']
+    elif presentes:
+        modo = 'incompleto'
+    elif an >= cat and an > 0:
+        modo = 'inferido'
+        nak = nak_inferido = an - cat
+        ce_nak = nak * LAMBDA['Na']  # supuesto histórico: todo como Na
+    else:
+        modo = 'no_inferible'
+    ce_est = (meq['Ca'] * LAMBDA['Ca'] + meq['Mg'] * LAMBDA['Mg'] + ce_nak + meq['HCO3'] * LAMBDA['HCO3']
               + meq['CO3'] * LAMBDA['CO3'] + meq['Cl'] * LAMBDA['Cl'] + meq['SO4'] * LAMBDA['SO4']
               + meq['NO3'] * LAMBDA['NO3'] + meq['F'] * LAMBDA['F'] + c['H_meq'] * LAMBDA['H'])
-    return dict(meq=meq, cationes=cat, aniones=an, error_pct=err, nak_dif_meq=nak, nak_dif_mg_Na=nak * MM['Na'],
+    return dict(meq=meq, cationes=cat, aniones=an, error_pct=err, nak_dif_meq=nak_inferido,
+                nak_dif_mg_Na=nak_inferido * MM['Na'], nak_usado_meq=nak, origen_nak=modo,
                 ce_estimada=ce_est, carb=c)

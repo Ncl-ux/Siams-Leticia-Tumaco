@@ -10,3 +10,4 @@ netCDF4==1.7.4
 pymupdf==1.28.2
 pillow==12.3.0
 pypdfium2==5.14.0
+shapely==2.1.2

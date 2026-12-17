@@ -13,7 +13,10 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from .ui_territorial import cabecera_territorial
+from .descargas import csv_descarga
 
+from .graficos import estilo_serie_publica as _grafico
 from .grace_datos import RAIZ, DATOS_PUBLICOS, cargar, leer_csv_seguro
 from .grace_analisis import (
     FUENTES_DIARIAS, validar_lluvia_diaria, indicadores_diarios,
@@ -35,16 +38,6 @@ ETIQUETAS_LLUVIA = {
 }
 
 
-def _grafico(fig: go.Figure, eje_y: str, alto: int=410) -> go.Figure:
-    fig.update_layout(
-        height=alto, margin=dict(l=10,r=14,t=33,b=46),
-        paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',
-        hovermode='x unified',font=dict(size=12),
-        xaxis=dict(title=None, showgrid=False),
-        yaxis=dict(title=eje_y,gridcolor='rgba(130,142,150,.16)',zeroline=False),
-        legend=dict(orientation='h',x=0,y=-0.25),
-    )
-    return fig
 
 
 def _plot(fig: go.Figure, key: str, eje: str, alto: int=410) -> None:
@@ -101,20 +94,9 @@ def _rango_rio_publico() -> pd.DataFrame:
 
 
 def _portada() -> None:
-    st.markdown('''<style>
-    .siams-le-hero {background:linear-gradient(120deg,#123D42,#176E67 60%,#276883);
-      border-radius:17px;padding:21px 24px;margin:10px 0 16px;color:#fff}
-    .siams-le-hero h2{color:#fff!important;margin:4px 0 8px!important;
-      font-size:1.55rem!important;line-height:1.25!important}
-    .siams-le-hero p{margin:0;color:#e6f7f4!important;line-height:1.6;
-      font-size:.91rem;max-width:850px}
-    .siams-le-eye{font-size:.73rem;letter-spacing:.11em;color:#bbe9e2;font-weight:700}
-    </style>
-    <div class="siams-le-hero"><div class="siams-le-eye">SIAMS · SEDE AMAZONIA</div>
-    <h2>Agua subterránea y monitoreo · Leticia</h2>
-    <p>Relaciones entre pozos, lluvias, río Amazonas y almacenamiento GRACE.
-    Cada señal conserva su escala, su procedencia y sus límites de interpretación.</p>
-    </div>''',unsafe_allow_html=True)
+    cabecera_territorial(st, 'Leticia', 'Agua subterránea y monitoreo',
+                        'Relaciones entre pozos, lluvias, río Amazonas y almacenamiento GRACE. '
+                        'Cada señal conserva su escala, su procedencia y sus límites de interpretación.')
 
 
 def _panorama() -> None:
@@ -143,7 +125,7 @@ def _panorama() -> None:
                    'Las brechas del satélite quedan sin interpolar.')
     st.info('**Cómo navegar:** «Niveles y bombeo» contiene las gráficas de pozos y lluvia. '
             '«GRACE y río» compara almacenamiento y régimen fluvial. «Validación de lluvia» '
-            'calcula sesgo, KGE, POD, FAR y CSI cuando existen pares diarios suficientes.')
+            'calcula sesgo, KGE 2012 y 2009, POD, FAR y CSI cuando existen pares diarios suficientes.')
 
 
 def _niveles() -> None:
@@ -321,7 +303,7 @@ def _grace_rio() -> None:
                    'El conteo de meses con río durante agosto–octubre se muestra en la tabla.')
         with st.expander('Tabla anual, meses disponibles y descarga'):
             st.dataframe(tabla,width='stretch',hide_index=True)
-            st.download_button('Descargar mínimos anuales',tabla.to_csv(index=False).encode('utf-8-sig'),
+            st.download_button('Descargar mínimos anuales',csv_descarga(tabla, index=False),
                                'siams_leticia_minimos_grace_rio.csv','text/csv',
                                key='leticia_public_descarga_minimos')
     st.markdown('#### Estaciones IDEAM Leticia y ANA Tabatinga')
@@ -355,10 +337,18 @@ def _lluvia() -> None:
     m=indicadores_diarios(pares.IDEAM_mm,pares[c],umbral) if not pares.empty else indicadores_diarios(pd.Series(dtype=float),pd.Series(dtype=float),umbral)
     ca,cb,cc,cd=st.columns(4)
     ca.metric('Días comparables',m['n']);cb.metric('Sesgo (mm/día)',f"{m['sesgo']:+.2f}" if np.isfinite(m['sesgo']) else '—')
-    cc.metric('KGE',f"{m['kge']:.2f}" if np.isfinite(m['kge']) else '—')
+    cc.metric('KGE 2012',f"{m['kge_2012']:.2f}" if np.isfinite(m['kge_2012']) else '—')
     cd.metric('RMSE (mm/día)',f"{m['rmse']:.2f}" if np.isfinite(m['rmse']) else '—')
     if pares.empty:
         st.warning('El producto elegido no tiene fechas simultáneas con IDEAM y ese control de calidad.');return
+    with st.expander('Componentes del KGE y versión complementaria'):
+        st.caption('KGE 2012: indicador principal; gamma = CV estimado / CV observado. '
+                   'KGE 2009 usa alfa = desviación estándar estimada / observada. '
+                   'Beta = media estimada / observada. Valores ideales: 1. '
+                   'Se requieren al menos 12 pares; las series constantes no tienen KGE definido.')
+        st.dataframe(pd.DataFrame([{'KGE 2012':m['kge_2012'],'KGE 2009':m['kge_2009'],
+                                   'r':m['pearson'],'Beta':m['beta'],'Gamma (CV)':m['gamma'],
+                                   'Alfa (DE)':m['alpha']}]).round(3),hide_index=True,width='stretch')
     st.markdown('#### Comparación diaria')
     gra=pares.tail(365)
     f=go.Figure()
@@ -396,11 +386,13 @@ def _lluvia() -> None:
         for n,k in ETIQUETAS_LLUVIA.items():
             r=indicadores_diarios(sin_filtro.IDEAM_mm,sin_filtro[k],umbral)
             filas.append({'Producto':n,'Pares':r['n'],'Sesgo mm/d':r['sesgo'],
-                          'RMSE mm/d':r['rmse'],'r':r['pearson'],'KGE':r['kge'],
+                          'RMSE mm/d':r['rmse'],'r':r['pearson'],'KGE 2012':r['kge_2012'],
+                          'KGE 2009':r['kge_2009'],'Beta':r['beta'],
+                          'Gamma (CV)':r['gamma'],'Alfa (DE)':r['alpha'],
                           'POD':r['POD'],'FAR':r['FAR'],'CSI':r['CSI']})
         t=pd.DataFrame(filas)
         st.dataframe(t,width='stretch',hide_index=True)
-        st.download_button('Descargar validación diaria (resumen)',t.to_csv(index=False).encode('utf-8-sig'),
+        st.download_button('Descargar validación diaria (resumen)',csv_descarga(t, index=False),
                            'SIAMS_leticia_validacion_diaria.csv','text/csv',
                            key='leticia_public_descarga_val')
     st.markdown('#### Régimen medio mensual satelital')

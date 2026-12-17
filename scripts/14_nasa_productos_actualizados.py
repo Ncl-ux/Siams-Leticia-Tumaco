@@ -63,7 +63,7 @@ def construir_hojas(d: pd.DataFrame, sede: str, homogeneidad=True):
         'Valor': ['NASA POWER AG; radiación MJ/m²/día', sede, INICIOS[sede],
                  'Solo meses completos por variable; medias y sumas del script 01',
                  'CSV semanal conserva el histórico desde 1981',
-                 'Pettitt y SNHT absolutos sobre agregados anuales; no certifican homogeneidad']})
+                 'Pettitt y SNHT absolutos sobre años completos por variable; no certifican homogeneidad']})
     if homogeneidad:
         filas = []
         # Match the current app: discard final year if the daily calendar is incomplete.
@@ -71,7 +71,7 @@ def construir_hojas(d: pd.DataFrame, sede: str, homogeneidad=True):
         base = d if (final.month, final.day) == (12, 31) else d[d.fecha.dt.year < final.year]
         for col in COLUMNAS:
             anual = agregar_serie_anual(base.rename(columns={'fecha': 'Fecha', col: 'Valor'}),
-                                        'sum' if col == COLUMNAS[0] else 'mean')
+                                        'sum' if col == COLUMNAS[0] else 'mean', frecuencia='diaria')
             if len(anual) < 10:
                 continue
             r = evaluar_homogeneidad(anual['Año'], anual['Valor'])

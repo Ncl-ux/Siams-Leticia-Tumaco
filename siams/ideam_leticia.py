@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from .descargas import csv_descarga
 
 from .ideam_leticia_datos import (
     ARCHIVO_IDEAM_LETICIA,
@@ -499,15 +500,14 @@ def mostrar_ideam_leticia() -> None:
         with d1:
             st.download_button(
                 "⬇️ Descargar serie mensual seleccionada",
-                estacion[["CodigoEstacion", "NombreEstacion", "Fecha", "Valor", "Unidad", "NivelAprobacion"]]
-                .to_csv(index=False).encode("utf-8-sig"),
+                csv_descarga(estacion[['CodigoEstacion', 'NombreEstacion', 'Fecha', 'Valor', 'Unidad', 'NivelAprobacion']], index=False),
                 file_name=f"SIAMS_IDEAM_Leticia_{codigo}_mensual.csv", mime="text/csv",
                 key="siams_ideam_le_download_mensual",
             )
         with d2:
             st.download_button(
                 "⬇️ Descargar resumen anual",
-                tabla_anios.to_csv(index=False).encode("utf-8-sig"),
+                csv_descarga(tabla_anios, index=False),
                 file_name=f"SIAMS_IDEAM_Leticia_{codigo}_anual.csv", mime="text/csv",
                 key="siams_ideam_le_download_anual",
             )

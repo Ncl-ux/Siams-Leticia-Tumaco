@@ -1,0 +1,32 @@
+{
+  "elementos": 1422,
+  "vertices": 223570,
+  "limites": [
+    -74.44977952799997,
+    3.731030342000054,
+    -73.98653427699998,
+    4.836779096000043
+  ],
+  "crs_declarado": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::4686"
+    }
+  },
+  "campos": [
+    "cobertura",
+    "codigo"
+  ],
+  "clave": "coberturas",
+  "titulo": "Cobertura de la tierra · 2014",
+  "entidad": "Jardín Botánico de Bogotá \"José Celestino Mutis\" - JBB",
+  "portal": "https://datosabiertos.bogota.gov.co/dataset/coberturatierra2014-de-bogota-d-c",
+  "recurso": "https://datosabiertos.bogota.gov.co/dataset/ff49a8d9-41b5-46e3-8bd8-f9226b8c5fc1/resource/6e197e6f-5f0a-431f-8e85-e7a0745d448b/download/coberturatierra2014.geojson",
+  "licencia": "Creative Commons Attribution 4.0",
+  "fecha_dato": "No indicada",
+  "fecha_descarga": "2026-12-17T17:04:18+00:00",
+  "sha256_original": "0778dc0f711444a85bc5f85142f709350562b3bf5d5a5c501819201b02683907",
+  "catalogo_verificado": true,
+  "archivo_manual": false,
+  "sha256_procesado": "fe570ae55d1d573b04243bae99c5a6e74c22995be068ef4b94f7c2e6d71879a4"
+}

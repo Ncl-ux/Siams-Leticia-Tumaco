@@ -3,6 +3,7 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
+from .descargas import csv_descarga
 from .catalogo import MESES
 from .ideam_bogota import NOMBRES
 from .ideam_bogota_datos import cargar_mensual
@@ -64,7 +65,7 @@ def mostrar_contraste_clima_bogota():
         fig2.update_layout(yaxis_title=unidad)
         st.plotly_chart(fig2,width="stretch")
         st.dataframe(p,hide_index=True,width="stretch")
-        st.download_button('Descargar meses comparados',p.to_csv(index=False).encode('utf-8-sig'),f'contraste_bogota_{codigo}.csv','text/csv',key='bog_clima_pares_csv')
+        st.download_button('Descargar meses comparados',csv_descarga(p, index=False),f'contraste_bogota_{codigo}.csv','text/csv',key='bog_clima_pares_csv')
 
 
 def agregar_tendencias_ideam_bogota(paquetes):

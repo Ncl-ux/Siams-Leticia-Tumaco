@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from .descargas import csv_descarga
 
 try:
     import plotly.graph_objects as go
@@ -216,8 +217,7 @@ def renderizar_a1_homogeneidad():
         col_a, col_b, col_c = st.columns(3)
         with col_a:
             st.download_button("Descargar meses filtrados (.csv)",
-                               vista.drop(columns=["anio", "fecha"], errors="ignore")
-                               .to_csv(index=False).encode("utf-8-sig"),
+                               csv_descarga(vista.drop(columns=['anio', 'fecha'], errors='ignore'), index=False),
                                file_name="SIAMS_A1_Tumaco_meses_filtrados.csv", mime="text/csv")
         with col_b:
             excel = DATA / EXCEL_RESULTADOS

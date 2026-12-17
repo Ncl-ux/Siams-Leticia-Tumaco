@@ -3,6 +3,7 @@ from html import escape
 import numpy as np
 import pandas as pd
 import streamlit as st
+from .descargas import csv_descarga
 import plotly.graph_objects as go
 from .ideam_bogota_datos import BASE, cargar_mensual
 from .ideam_leticia import (_css, _metrica, _grafica_mensual, _grafica_anual, _grafica_calendario, _estaciones_html)
@@ -13,7 +14,7 @@ NOMBRES={'21200610':'Jardín Botánico · pluviométrica','21205012':'Universida
 def _nombre(c): return f'{NOMBRES.get(str(c),str(c))} · {c}'
 
 def _descarga(label, df, nombre, key):
-    st.download_button(label,df.to_csv(index=False).encode('utf-8-sig'),nombre,'text/csv',key=key)
+    st.download_button(label,csv_descarga(df, index=False),nombre,'text/csv',key=key)
 
 def mostrar_ideam_bogota():
     _css()

@@ -3,6 +3,7 @@ from pathlib import Path
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from .descargas import csv_descarga
 from .chingaza_datos import BASE, anual_completo
 
 FUENTE='IDEAM · Solicitud 20249050031264 (2024), CNE_IDEAM.xls y archivos hidrometeorológicos entregados al proyecto Chingaza.'
@@ -21,7 +22,7 @@ def mostrar_inventario():
     est,inv,d=cargar(); st.caption(FUENTE)
     st.caption('Selección espacial: polígono de zona de influencia del proyecto; coordenadas según el catálogo de la entrega, no verificadas en campo.')
     st.dataframe(est,hide_index=True,width='stretch');st.dataframe(inv,hide_index=True,width='stretch')
-    st.download_button('Descargar catálogo seleccionado IDEAM',est.to_csv(index=False).encode('utf-8-sig'),'ideam_chingaza_estaciones.csv','text/csv',key='chingaza_ideam_inventario_descarga')
+    st.download_button('Descargar catálogo seleccionado IDEAM',csv_descarga(est, index=False),'ideam_chingaza_estaciones.csv','text/csv',key='chingaza_ideam_inventario_descarga')
 
 def agregar_mapa(fig):
     est,_,_=cargar()
@@ -54,7 +55,7 @@ def mostrar_ideam():
                 st.caption('Exploratorio; homogeneidad de serie pendiente de evaluar.')
             else:st.info('Menos de 10 años completos; no se calcula tendencia.')
     else:st.info('No hay meses completos para esta selección.')
-    st.download_button('Descargar serie mensual IDEAM',s.to_csv(index=False,date_format='%Y-%m-%d').encode('utf-8-sig'),f'ideam_{cod}_{s.etiqueta.iloc[0]}_mensual.csv','text/csv',key='chingaza_ideam_descarga')
+    st.download_button('Descargar serie mensual IDEAM',csv_descarga(s, index=False, date_format='%Y-%m-%d'),f'ideam_{cod}_{s.etiqueta.iloc[0]}_mensual.csv','text/csv',key='chingaza_ideam_descarga')
     if var=='Precipitación' and n:
         with st.expander('Comparación mensual con productos satelitales'):
             from .precipitacion_satelital_datos import cargar as cargar_sat, pares

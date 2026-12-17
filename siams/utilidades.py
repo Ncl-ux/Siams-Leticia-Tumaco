@@ -2,6 +2,8 @@
 # No modificar la lógica científica aquí sin pruebas y revisión metodológica.
 from __future__ import annotations
 
+from .configuracion import SLUGS_TERRITORIOS
+
 from pathlib import Path
 from textwrap import dedent
 from html import escape
@@ -84,11 +86,7 @@ def buscar_archivo_exacto(carpeta: Path, *nombres: str) -> Path | None:
 
 def buscar_excel_climatico(territorio: str, fuente: str) -> Path | None:
     """Reconoce NASA POWER e IDEAM con nombres nuevos o antiguos sin mezclar fuentes."""
-    nombres_sede = {
-        'Leticia': 'leticia', 'Tumaco': 'tumaco', 'Arauca': 'arauca',
-        'Medellín': 'medellin', 'San Andrés': 'san_andres', 'La Paz': 'la_paz',
-    }
-    slug = nombres_sede.get(territorio, normalizar_etiqueta(territorio))
+    slug = SLUGS_TERRITORIOS.get(territorio, normalizar_etiqueta(territorio))
     origenes = [CARPETA_DATOS_HIDRO, CARPETA_PROYECTO / "data/processed/clima", CARPETA_PROYECTO]
     origenes += [CARPETA_PROYECTO / p for p in ('Analisis Hidro', 'Datos_Climaticos')]
     if fuente == 'nasa':

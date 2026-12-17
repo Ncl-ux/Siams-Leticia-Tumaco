@@ -13,6 +13,7 @@ import tempfile
 import re
 
 import streamlit as st
+from .descargas import csv_descarga
 import streamlit.components.v1 as components
 import pandas as pd
 import plotly.express as px
@@ -613,13 +614,13 @@ def mostrar_control_calidad_swot(nombre_territorio: str) -> None:
         st.dataframe(tabla, hide_index=True, width="stretch")
         st.download_button(
             "Descargar datos del reach (CSV)",
-            data=tabla.to_csv(index=False).encode("utf-8-sig"),
+            data=csv_descarga(tabla, index=False),
             file_name=f"SWOT_{nombre_territorio}_reach_{seleccion}.csv",
             mime="text/csv", key=f"swot_m7_desc_{nombre_territorio}",
         )
         st.download_button(
             "Descargar resumen de control (CSV)",
-            data=resumen_df.to_csv(index=False).encode("utf-8-sig"),
+            data=csv_descarga(resumen_df, index=False),
             file_name=f"Resumen_Control_SWOT_{nombre_territorio}_M7.csv",
             mime="text/csv", key=f"swot_m7_resumen_{nombre_territorio}",
         )

@@ -1,0 +1,31 @@
+{
+  "elementos": 13252,
+  "vertices": 1356543,
+  "limites": [
+    -74.83043215399994,
+    3.773115748000066,
+    -73.02661076699997,
+    5.292813179000063
+  ],
+  "crs_declarado": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::4686"
+    }
+  },
+  "campos": [
+    "nombre"
+  ],
+  "clave": "corrientes",
+  "titulo": "Corrientes de agua",
+  "entidad": "Empresa de Acueducto y Alcantarillado de Bogotá ESP - EAAB",
+  "portal": "https://datosabiertos.bogota.gov.co/dataset/corriente-de-agua-bogota-d-c",
+  "recurso": "https://datosabiertos.bogota.gov.co/dataset/d751b1e5-3805-49cf-a9ab-d87159bb242b/resource/e42581bc-2df8-46f9-8ff0-1e548cdd53c2/download/drenaje.geojson",
+  "licencia": "Creative Commons Attribution 4.0",
+  "fecha_dato": "No indicada",
+  "fecha_descarga": "2026-12-17T17:02:27+00:00",
+  "sha256_original": "5a54cb7738212682c323d75141bd3c7d20ba2eb6f8bb0435e9040d0693269a31",
+  "catalogo_verificado": true,
+  "archivo_manual": false,
+  "sha256_procesado": "01d2d8759ecd628a19fc85e3cbc23312b37ddd8b68c88ef7398984f682174545"
+}

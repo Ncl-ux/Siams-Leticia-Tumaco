@@ -13,6 +13,7 @@ import tempfile
 import re
 
 import streamlit as st
+from .ui_territorial import elegir_vista
 import streamlit.components.v1 as components
 import pandas as pd
 import plotly.express as px
@@ -25,6 +26,7 @@ except ImportError:
     np = None
     xr = None
 
+from .avisos import NOTA_LANDSAT_TRAZABILIDAD
 from .utilidades import CARPETA_PROYECTO, normalizar_etiqueta
 
 CARPETA_LANDSAT = CARPETA_PROYECTO / "Landsat"
@@ -383,9 +385,10 @@ def mostrar_landsat_territorio(nombre_territorio: str) -> None:
     n_aprobadas_original = int(meta["cumple"].sum()) if not meta.empty else 0
     etiquetas = ["Compuesto de temporada seca", "Escenas que cumplen",
                  "Series de coberturas", "Metadatos y descargas"]
-    vistas = dict(zip(etiquetas, st.tabs(etiquetas)))
+    vista_landsat = elegir_vista(st, "Producto o consulta", etiquetas,
+                                 key=f"ux04_landsat_{slug}", estilo="desplegable")
 
-    with vistas["Compuesto de temporada seca"]:
+    if vista_landsat == "Compuesto de temporada seca":
         if nombre_territorio == "Chingaza":
             st.caption("Área de interés: límite del PNN Chingaza del proyecto SIG. No es un buffer circular ni toda la zona de influencia.")
         st.markdown("#### Compuesto multitemporal de temporada seca")
@@ -468,7 +471,7 @@ def mostrar_landsat_territorio(nombre_territorio: str) -> None:
                 else:
                     st.info("La secuencia debe regenerarse con las fichas aprobadas actuales.")
 
-    with vistas["Escenas que cumplen"]:
+    if vista_landsat == "Escenas que cumplen":
         st.markdown("#### Escenas individuales que cumplen los criterios")
         if meta.empty:
             st.info("Pendiente de procesamiento de escenas individuales. El compuesto de temporada seca está separado de esta evaluación.")
@@ -523,7 +526,7 @@ def mostrar_landsat_territorio(nombre_territorio: str) -> None:
                 "solo puede ser más estricto."
             )
 
-    with vistas["Series de coberturas"]:
+    if vista_landsat == "Series de coberturas":
         st.markdown("#### Series de coberturas preliminares")
         df_areas, clases = _tabla_areas_landsat(_leer_landsat_si_existe(inv["areas"]))
         if meta.empty:
@@ -585,7 +588,7 @@ def mostrar_landsat_territorio(nombre_territorio: str) -> None:
                 f"landsat_areas_{slug}",
             )
 
-    with vistas["Metadatos y descargas"]:
+    if vista_landsat == "Metadatos y descargas":
         st.markdown("#### Trazabilidad y control de calidad")
         st.markdown(
             f"**AOI sin dato útil permitido:** {umbral_base:g} %  "
@@ -670,10 +673,7 @@ def mostrar_landsat_territorio(nombre_territorio: str) -> None:
                         imagen, f"Descargar imagen {tipo.replace('_', ' ')}",
                         f"landsat_comp_img_{slug}_{imagen.stem}",
                     )
-        st.warning(
-            "Las animaciones históricas sin trazabilidad no se muestran. "
-            "No se eliminan del disco ni de Git automáticamente."
-        )
+        st.info(NOTA_LANDSAT_TRAZABILIDAD)
 
 
 __all__ = [

@@ -13,6 +13,7 @@ import tempfile
 import re
 
 import streamlit as st
+from .ui_territorial import elegir_vista
 import streamlit.components.v1 as components
 import pandas as pd
 import plotly.express as px
@@ -269,14 +270,12 @@ def mostrar_sentinel_territorio(nombre_territorio: str) -> None:
 
     # Cada video se inserta una sola vez: evita StreamlitDuplicateElementId
     # sin usar key, que no está admitido por st.video en esta versión.
-    tab_ndvi, tab_mndwi, tab_scl = st.tabs([
-        "🌳 Vegetación · NDVI", "💧 Agua · MNDWI", "🛰️ Agua · SCL"
-    ])
-    with tab_ndvi:
+    vista_sentinel_indice = elegir_vista(st, 'Índice', ['🌳 Vegetación · NDVI', '💧 Agua · MNDWI', '🛰️ Agua · SCL'], key=f"ux04_sentinel_indice_{nombre_territorio}", estilo='grafica')
+    if vista_sentinel_indice == '🌳 Vegetación · NDVI':
         _panel_sentinel(nombre_territorio, "NDVI", archivos, anio)
-    with tab_mndwi:
+    if vista_sentinel_indice == '💧 Agua · MNDWI':
         _panel_sentinel(nombre_territorio, "MNDWI", archivos, anio)
-    with tab_scl:
+    if vista_sentinel_indice == '🛰️ Agua · SCL':
         _panel_sentinel(nombre_territorio, "SCL", archivos, anio)
 
     with st.expander("📖 Metodología e interpretación de los índices", expanded=False):

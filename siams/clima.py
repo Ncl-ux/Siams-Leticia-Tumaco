@@ -27,6 +27,7 @@ except ImportError:
     xr = None
 
 from .catalogo import MESES
+from .cache_archivos import leer_hojas_excel, version_archivo
 
 logger = logging.getLogger(__name__)
 from .utilidades import CARPETA_DATOS_HIDRO, CARPETA_PROYECTO, buscar_excel_climatico, normalizar_etiqueta
@@ -159,90 +160,97 @@ def convertir_fecha_excel(valor):
         return pd.Timestamp(fecha)
     return None
 
-def cargar_clima_leticia(ruta_texto: str):
-    """Lee los regímenes mensuales y los indicadores del Excel procesado."""
-    ruta = Path(ruta_texto)
-    if ruta.name.endswith('_actualizado.xlsx'):
-        p = pd.read_excel(ruta, sheet_name='Regimen_P')
-        t = pd.read_excel(ruta, sheet_name='Regimen_T')
-        hr = pd.read_excel(ruta, sheet_name='Regimen_HR')
-        clim = pd.read_excel(ruta, sheet_name='Climatologia_mensual')
-        otras = clim[['mes', 'viento_2m_m_s', 'presion_superficie_kPa', 'radiacion_solar_MJ_m2_dia']]
-        df = p.merge(t, on='mes').merge(hr, on='mes').merge(otras, on='mes').sort_values('mes')
-        df.insert(0, 'Mes', df['mes'].map(dict(enumerate(MESES, start=1))))
-        df = df.drop(columns='mes').rename(columns={
-            'precipitacion_mm_mes': 'Precipitación mensual (mm)',
-            'temperatura_media_C': 'Temperatura media (°C)',
-            'temperatura_maxima_C': 'Temperatura máxima (°C)',
-            'temperatura_minima_C': 'Temperatura mínima (°C)',
-            'humedad_relativa_pct': 'Humedad relativa (%)',
-            'viento_2m_m_s': 'Viento a 2 m (m/s)',
-            'presion_superficie_kPa': 'Presión superficial (kPa)',
-            'radiacion_solar_MJ_m2_dia': 'Radiación solar (MJ/m²/día)',
-        })
-        ind = pd.read_excel(ruta, sheet_name='Indicadores')
-        indicadores = dict(zip(ind['Indicador'], ind['Valor']))
-        for clave in ('Fecha inicial', 'Fecha final'):
-            if clave in indicadores:
-                indicadores[clave] = convertir_fecha_excel(indicadores[clave])
-        return df.reset_index(drop=True), indicadores
-
-    p = pd.read_excel(ruta, sheet_name="Regimen_P")
-    t = pd.read_excel(ruta, sheet_name="Regimen_T")
-    hr = pd.read_excel(ruta, sheet_name="Regimen_HR")
-    clim = pd.read_excel(ruta, sheet_name="Climatologia_mensual")
-    indicadores_df = pd.read_excel(ruta, sheet_name="Indicadores")
-
-    # Regimen_P contiene el total mensual climatológico, aunque la columna
-    # conserve el nombre original de la variable diaria.
-    p = p.rename(columns={"precipitacion_mm_dia": "Precipitación mensual (mm)"})
-    t = t.rename(columns={
-        "temperatura_media_C": "Temperatura media (°C)",
-        "temperatura_maxima_C": "Temperatura máxima (°C)",
-        "temperatura_minima_C": "Temperatura mínima (°C)",
-    })
-    hr = hr.rename(columns={"humedad_relativa_pct": "Humedad relativa (%)"})
-
-    otras = clim[[
-        "mes",
-        "viento_2m_m_s",
-        "presion_superficie_kPa",
-        "radiacion_solar_kWh_m2_dia",
-    ]].rename(columns={
-        "viento_2m_m_s": "Viento a 2 m (m/s)",
-        "presion_superficie_kPa": "Presión superficial (kPa)",
-        "radiacion_solar_kWh_m2_dia": "Radiación solar (kWh/m²/día)",
-    })
-
-    df = p.merge(t, on="mes", how="inner")
-    df = df.merge(hr, on="mes", how="inner")
-    df = df.merge(otras, on="mes", how="inner")
-    df = df.sort_values("mes").reset_index(drop=True)
-    df["Mes"] = df["mes"].map(dict(enumerate(MESES, start=1)))
-    df = df.drop(columns="mes")
-
-    columnas = [
-        "Mes",
-        "Precipitación mensual (mm)",
-        "Temperatura media (°C)",
-        "Temperatura máxima (°C)",
-        "Temperatura mínima (°C)",
-        "Humedad relativa (%)",
-        "Viento a 2 m (m/s)",
-        "Presión superficial (kPa)",
-        "Radiación solar (kWh/m²/día)",
-    ]
-    df = df[columnas]
-
-    indicadores = dict(
-        zip(indicadores_df["Indicador"].astype(str), indicadores_df["Valor"])
+def _columna_nasa(df: pd.DataFrame, opciones: tuple[str, ...], hoja: str) -> str:
+    """Reconoce encabezados antiguos y A2/A3 sin confundir variables."""
+    actuales = {normalizar_etiqueta(col): col for col in df.columns}
+    for candidato in opciones:
+        encontrada = actuales.get(normalizar_etiqueta(candidato))
+        if encontrada is not None:
+            return encontrada
+    raise ValueError(
+        f"La hoja {hoja} no tiene ninguna de las columnas esperadas: "
+        + ", ".join(opciones)
     )
 
+
+@st.cache_data(show_spinner=False, max_entries=32)
+def _leer_nasa_climatologia_a2a3(ruta: str, version_archivo: tuple[int, int], tumaco_ideam: bool = False):
+    """Carga regímenes antiguos/A2-A3; no transforma valores numéricos."""
+    hojas = leer_hojas_excel(ruta, ("Regimen_P", "Regimen_T", "Regimen_HR", "Climatologia_mensual", "Indicadores"))
+    p, t, hr, clim, indicadores_df = hojas.values()
+
+    col_p = _columna_nasa(p, (
+        "precipitacion_media_mensual_multianual_mm_mes",
+        "precipitacion_media_mensual_mm_mes",
+        "precipitacion_acumulada_mm_mes",
+        "precipitacion_mm_mes",
+        "precipitacion_mm_dia",
+    ), "Regimen_P")
+    # Regimen_P representa la MEDIA de acumulados de cada mes, no lluvia diaria.
+    etiqueta_p = "Precipitación NASA (mm)" if tumaco_ideam else "Precipitación mensual (mm)"
+    p = p[["mes", col_p]].rename(columns={col_p: etiqueta_p})
+
+    temp = {
+        "temperatura_media_C": "Temperatura media NASA (°C)" if tumaco_ideam else "Temperatura media (°C)",
+        "temperatura_maxima_C": "Temperatura máxima NASA (°C)" if tumaco_ideam else "Temperatura máxima (°C)",
+        "temperatura_minima_C": "Temperatura mínima NASA (°C)" if tumaco_ideam else "Temperatura mínima (°C)",
+    }
+    columnas_t = ["mes"]
+    renombrar_t = {}
+    for original, destino in temp.items():
+        if original in t.columns:
+            columnas_t.append(original)
+            renombrar_t[original] = destino
+        elif original == "temperatura_media_C":
+            raise ValueError("Regimen_T no contiene temperatura_media_C")
+    t = t[columnas_t].rename(columns=renombrar_t)
+
+    col_hr = _columna_nasa(hr, ("humedad_relativa_pct",), "Regimen_HR")
+    etiqueta_hr = "Humedad NASA (%)" if tumaco_ideam else "Humedad relativa (%)"
+    hr = hr[["mes", col_hr]].rename(columns={col_hr: etiqueta_hr})
+
+    col_radiacion = _columna_nasa(clim, (
+        "radiacion_solar_media_diaria_MJ_m2_dia",
+        "radiacion_solar_media_MJ_m2_dia",
+        "radiacion_solar_MJ_m2_dia",
+        "radiacion_solar_kWh_m2_dia",
+    ), "Climatologia_mensual")
+    # Los seis Excel de SIAMS se generaron con POWER AG. El campo antiguo decía
+    # kWh, pero el procesamiento original no convirtió el valor entregado en MJ.
+    # La corrección es de ETIQUETA; no se multiplica ni divide la serie.
+    m = " NASA" if tumaco_ideam else ""
+    otras = clim[["mes", "viento_2m_m_s", "presion_superficie_kPa", col_radiacion]].rename(
+        columns={
+            "viento_2m_m_s": f"Viento a 2 m{m} (m/s)",
+            "presion_superficie_kPa": f"Presión{m} (kPa)" if tumaco_ideam else "Presión superficial (kPa)",
+            col_radiacion: f"Radiación{m} (MJ/m²/día)" if tumaco_ideam else "Radiación solar (MJ/m²/día)",
+        }
+    )
+
+    df = p.merge(t, on="mes", how="inner").merge(hr, on="mes", how="inner")
+    df = df.merge(otras, on="mes", how="inner").sort_values("mes").reset_index(drop=True)
+    df["Mes"] = df["mes"].map(dict(enumerate(MESES, start=1)))
+    df = df.drop(columns="mes")
+    orden = ["Mes", etiqueta_p, *renombrar_t.values(), etiqueta_hr, *otras.columns.drop("mes")]
+    df = df[orden]
+
+    indicadores = dict(zip(indicadores_df["Indicador"].astype(str), indicadores_df["Valor"]))
     for clave in ("Fecha inicial", "Fecha final"):
         if clave in indicadores:
             indicadores[clave] = convertir_fecha_excel(indicadores[clave])
-
     return df, indicadores
+
+
+def cargar_clima_leticia(ruta_texto: str):
+    """Lector compatible con los productos NASA POWER antiguos y A2/A3."""
+    archivo = Path(ruta_texto)
+    return _leer_nasa_climatologia_a2a3(str(archivo), version_archivo(archivo))
+
+
+def cargar_nasa_tumaco(ruta_texto: str):
+    """Lector compatible NASA POWER + IDEAM para Tumaco y Arauca."""
+    archivo = Path(ruta_texto)
+    return _leer_nasa_climatologia_a2a3(str(archivo), version_archivo(archivo), True)
 
 ARCHIVO_NASA_TUMACO = encontrar_archivo_excel(
     prefijos=["NASA_POWER_TUMACO"],
@@ -421,59 +429,15 @@ def archivo_nasa_territorio(nombre_territorio: str):
         return ARCHIVO_NASA_TUMACO
     return ARCHIVOS_CLIMA_NASA.get(nombre_territorio)
 
-@st.cache_data(show_spinner=False)
-def cargar_nasa_tumaco(ruta_texto: str):
-    """Lee la climatología mensual y los indicadores NASA POWER de Tumaco."""
-    ruta = Path(ruta_texto)
-
-    p = pd.read_excel(ruta, sheet_name="Regimen_P").rename(
-        columns={"precipitacion_mm_dia": "Precipitación NASA (mm)"}
-    )
-    t = pd.read_excel(ruta, sheet_name="Regimen_T").rename(columns={
-        "temperatura_media_C": "Temperatura media NASA (°C)",
-        "temperatura_maxima_C": "Temperatura máxima NASA (°C)",
-        "temperatura_minima_C": "Temperatura mínima NASA (°C)",
-    })
-    hr = pd.read_excel(ruta, sheet_name="Regimen_HR").rename(
-        columns={"humedad_relativa_pct": "Humedad NASA (%)"}
-    )
-    clim = pd.read_excel(ruta, sheet_name="Climatologia_mensual")
-    indicadores_df = pd.read_excel(ruta, sheet_name="Indicadores")
-
-    otras = clim[[
-        "mes",
-        "viento_2m_m_s",
-        "presion_superficie_kPa",
-        "radiacion_solar_kWh_m2_dia",
-    ]].rename(columns={
-        "viento_2m_m_s": "Viento a 2 m NASA (m/s)",
-        "presion_superficie_kPa": "Presión NASA (kPa)",
-        "radiacion_solar_kWh_m2_dia": "Radiación NASA (kWh/m²/día)",
-    })
-
-    df = p.merge(t, on="mes", how="inner")
-    df = df.merge(hr, on="mes", how="inner")
-    df = df.merge(otras, on="mes", how="inner")
-    df = df.sort_values("mes").reset_index(drop=True)
-    df["Mes"] = df["mes"].map(dict(enumerate(MESES, start=1)))
-    df = df.drop(columns="mes")
-
-    indicadores = dict(zip(
-        indicadores_df["Indicador"].astype(str),
-        indicadores_df["Valor"],
-    ))
-    for clave in ("Fecha inicial", "Fecha final"):
-        if clave in indicadores:
-            indicadores[clave] = convertir_fecha_excel(indicadores[clave])
-
-    return df, indicadores
-
-@st.cache_data(show_spinner=False)
 def cargar_ideam_tumaco(ruta_texto: str):
     """Lee climatología, fuentes y control de calidad del archivo IDEAM de Tumaco."""
-    ruta = Path(ruta_texto)
+    return _cargar_ideam_tumaco(str(ruta_texto), version_archivo(ruta_texto))
 
-    clim = pd.read_excel(ruta, sheet_name="Climatologia").rename(columns={
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _cargar_ideam_tumaco(ruta_texto: str, version: tuple[int, int]):
+    hojas = leer_hojas_excel(ruta_texto, ("Climatologia", "Indicadores", "Control_faltantes", "Fuentes"))
+    clim = hojas["Climatologia"].rename(columns={
         "Precipitacion_media_mensual": "Precipitación IDEAM (mm)",
         "Temperatura_media": "Temperatura media IDEAM (°C)",
         "Temperatura_maxima": "Temperatura máxima IDEAM (°C)",
@@ -492,9 +456,9 @@ def cargar_ideam_tumaco(ruta_texto: str):
     clim["Mes"] = clim["mes"].map(dict(enumerate(MESES, start=1)))
     clim = clim.drop(columns="mes")
 
-    indicadores_df = pd.read_excel(ruta, sheet_name="Indicadores")
-    control = pd.read_excel(ruta, sheet_name="Control_faltantes")
-    fuentes = pd.read_excel(ruta, sheet_name="Fuentes")
+    indicadores_df = hojas["Indicadores"]
+    control = hojas["Control_faltantes"]
+    fuentes = hojas["Fuentes"]
 
     indicadores = dict(zip(
         indicadores_df["Indicador"].astype(str),

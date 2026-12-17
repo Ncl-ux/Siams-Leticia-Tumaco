@@ -11,6 +11,10 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from .ui_territorial import cabecera_territorial
+from .descargas import csv_descarga
+from .bombeo import (columnas_faltantes_bombeo, metrica_reportada, preparar_bombeo,
+                     texto_presente, transmisividades_graficables)
 
 from siams.datos_campo import URL_APP_XUE, cargar_esquema
 
@@ -61,7 +65,7 @@ def _pozos() -> pd.DataFrame:
 
 
 def mostrar_niveles(territorio: str) -> None:
-    st.title(f"💧 Niveles de agua subterránea – {territorio}")
+    cabecera_territorial(st, territorio, "Niveles de agua subterránea")
     if territorio not in ARCH_NIVELES:
         st.info("Esta sede no tiene pozos con monitoreo de nivel en SIAMS.")
         return
@@ -116,7 +120,7 @@ def mostrar_niveles(territorio: str) -> None:
             st.dataframe(info.dropna().to_frame("valor"), width="stretch")
     st.caption(f"Fuente: sondas Keller/Diver y mediciones manuales del proyecto; Bogotá incluye la serie de la "
                f"Oficina de Gestión Ambiental (OGA) UNAL. {meta.get('fuente_dem', '')}.")
-    st.download_button("Descargar serie (CSV)", s.to_csv(index=False).encode("utf-8"), f"niveles_{pozo}.csv", "text/csv")
+    st.download_button("Descargar serie (CSV)", csv_descarga(s, index=False, encoding="utf-8"), f"niveles_{pozo}.csv", "text/csv")
 
 
 def mostrar_cargar_datos_campo() -> None:
@@ -134,33 +138,55 @@ def mostrar_cargar_datos_campo() -> None:
 
 # ----------------------------------------------------------------------------- bombeo
 def mostrar_pruebas_bombeo(territorio: str) -> None:
-    st.title(f"🛠️ Pruebas de bombeo – {territorio}")
+    cabecera_territorial(st, territorio, "Pruebas de bombeo")
     p = PROC / "bombeo" / "resumen_pruebas_bombeo.csv"
     if not p.exists():
         st.warning("No se encontró el resumen de pruebas de bombeo.")
         return
     d = pd.read_csv(p)
-    d = d[d.sede == territorio]
+    faltan = columnas_faltantes_bombeo(d)
+    if faltan:
+        st.warning("Resumen de bombeo incompleto. Faltan columnas: " + ", ".join(faltan))
+        return
+    d = preparar_bombeo(d[d.sede == territorio])
     if d.empty:
         st.info("No hay pruebas de bombeo documentadas para esta sede en SIAMS.")
         return
-    t = d[d.parametro == "transmisividad"]
+    st.info("Valores transcritos de los informes originales. No constituyen una validación hidráulica "
+            "independiente. Las observaciones y citas se conservan en la tabla; no se recalculan parámetros.")
+    if territorio == "Arauca":
+        st.warning("Pendiente de revisión del informe original: verificar el Δs por ciclo logarítmico, "
+                   "el abatimiento total y el procedimiento de estimación. No usar los parámetros "
+                   "cuestionados como valores de diseño validados.")
+    elif territorio == "La Paz":
+        st.warning("Pendiente de revisión del informe original: contrastar caudal, espesor y dispersión "
+                   "entre métodos de transmisividad. Un promedio reportado no implica validación.")
     cols = st.columns(4)
     for c, par, et in zip(cols, ["caudal_constante", "abatimiento", "capacidad_especifica", "nivel_estatico"],
-                          ["Caudal", "Abatimiento", "Capacidad específica", "Nivel estático"]):
-        f = d[d.parametro == par]
-        if not f.empty:
-            c.metric(et, f"{f.valor.iloc[0]:g} {f.unidad.iloc[0]}")
+                          ["Caudal reportado", "Abatimiento reportado", "Capacidad específica reportada", "Nivel estático reportado"]):
+        valor = metrica_reportada(d, par)
+        if valor is not None:
+            c.metric(et, valor)
+    st.caption("Las tarjetas solo resumen valores únicos, trazables y sin observación registrada. "
+               "La ausencia de observación no equivale a validación.")
+    t = transmisividades_graficables(d)
     if len(t) > 1:
-        fig = px.bar(t, x="metodo", y="valor", labels={"valor": "T (m²/d)", "metodo": ""}, height=320)
+        fig = px.bar(t, x="metodo", y="valor", color="estado_revision", barmode="group",
+                     hover_data=["fecha_prueba", "pagina_pdf", "fuente", "observacion"],
+                     labels={"valor": "T reportada (m²/d)", "metodo": "", "estado_revision": "Estado"}, height=350)
         st.plotly_chart(fig, width="stretch")
-    st.dataframe(d[["parametro", "valor", "unidad", "metodo", "fecha_prueba", "pagina_pdf", "cita", "observacion"]],
-                 width="stretch", hide_index=True)
-    for f in d.fuente.unique():
-        if len(f) > 20:
-            st.caption("Fuente: " + f)
+        st.caption("Comparación de valores reportados en m²/d; puede incluir métodos o pruebas diferentes. "
+                   "No es una estimación conjunta ni una recomendación de diseño.")
+    if len(t) < int((d.parametro == "transmisividad").sum()):
+        st.info("Algunas transmisividades quedan solo en la tabla por unidad, valor o trazabilidad no evaluable.")
+    st.dataframe(d[["parametro", "valor", "unidad", "metodo", "fecha_prueba", "pagina_pdf", "cita",
+                    "observacion", "fuente", "estado_revision"]], width="stretch", hide_index=True)
+    for f in d.fuente.dropna().unique():
+        if texto_presente(f) and len(str(f)) > 20:
+            st.caption("Fuente: " + str(f))
     for o in d.observacion.dropna().unique():
-        st.warning(o)
+        if texto_presente(o):
+            st.warning(str(o))
 
 
 # ----------------------------------------------------------------------------- fisicoquímica
@@ -197,7 +223,7 @@ def _piper(d: pd.DataFrame) -> go.Figure:
 
 
 def mostrar_fq_sede(territorio: str) -> None:
-    st.title(f"🧪 Hidrogeoquímica de {territorio}")
+    cabecera_territorial(st, territorio, "Hidrogeoquímica")
     pl, pi = PROC / "hidrogeoquimica" / "fq_sedes_largo.csv", PROC / "hidrogeoquimica" / "fq_sedes_iones.csv"
     if not pl.exists():
         st.info("Sin resultados fisicoquímicos procesados para esta sede.")
@@ -228,7 +254,7 @@ def mostrar_fq_sede(territorio: str) -> None:
     if not dud.empty:
         st.caption("Valores dudosos excluidos de los cálculos: "
                    + ", ".join(f"{r.parametro} ({r.fecha})" for r in dud.itertuples()))
-    st.download_button("Descargar resultados (CSV)", largo.to_csv(index=False).encode("utf-8"),
+    st.download_button("Descargar resultados (CSV)", csv_descarga(largo, index=False, encoding="utf-8"),
                        f"fq_{territorio}.csv", "text/csv")
 
 
@@ -252,7 +278,7 @@ def lmwl(d: pd.DataFrame) -> tuple[float, float, int]:
 
 
 def mostrar_isotopos(territorio: str) -> None:
-    st.title(f"🔬 Isótopos estables en precipitación – {territorio}")
+    cabecera_territorial(st, territorio, "Isótopos estables en precipitación")
     d = _isotopos()
     if d.empty:
         st.info("Base nacional de isótopos no disponible.")
@@ -331,4 +357,4 @@ def mostrar_fq_bogota() -> None:
         pot = d[d.matriz == "POTABLE"]
         st.dataframe(pot.pivot_table(index=["parametro", "unidad"], columns=["muestra", "punto"], values="valor", aggfunc="first"),
                      width="stretch")
-    st.download_button("Descargar resultados (CSV)", d.to_csv(index=False).encode("utf-8"), "fq_bogota_campus.csv", "text/csv")
+    st.download_button("Descargar resultados (CSV)", csv_descarga(d, index=False, encoding="utf-8"), "fq_bogota_campus.csv", "text/csv")

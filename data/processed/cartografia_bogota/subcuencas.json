@@ -1,0 +1,29 @@
+{
+  "elementos": 120,
+  "vertices": 201334,
+  "limites": [
+    -74.83332299899996,
+    3.729792340000074,
+    -73.05392193599994,
+    5.297656956000026
+  ],
+  "crs_declarado": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::4686"
+    }
+  },
+  "campos": [],
+  "clave": "subcuencas",
+  "titulo": "Subcuencas",
+  "entidad": "Empresa de Acueducto y Alcantarillado de Bogotá ESP - EAAB",
+  "portal": "https://datosabiertos.bogota.gov.co/dataset/subcuenca-bogota-d-c",
+  "recurso": "https://datosabiertos.bogota.gov.co/dataset/1b01515b-30bb-4962-b1b9-70fdb59bbc96/resource/f59438f0-2410-4e56-9af1-a52bbd12c6d6/download/subcuenca.geojson",
+  "licencia": "Creative Commons Attribution 4.0",
+  "fecha_dato": "No indicada",
+  "fecha_descarga": "2026-12-17T17:03:36+00:00",
+  "sha256_original": "a55805199ea9c5c7bac6310ca12248154c3f06b1e306d3caf256d98f4b7cd8f4",
+  "catalogo_verificado": true,
+  "archivo_manual": false,
+  "sha256_procesado": "636249fe27007a58276c14dccf09f7a0e8f196213e745b11024b4068075c2f53"
+}

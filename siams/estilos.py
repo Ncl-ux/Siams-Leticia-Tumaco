@@ -15,7 +15,7 @@ def aplicar_estilos():
             --siams-verde: #146c5c;
             --siams-verde-2: #1f7f6c;
             --siams-borde: rgba(128, 128, 128, 0.28);
-            --siams-sombra: 0 6px 18px rgba(0, 0, 0, 0.08);
+            --siams-sombra: 0 2px 9px rgba(0, 0, 0, 0.05);
         }
 
         .stApp {
@@ -136,6 +136,31 @@ def aplicar_estilos():
             font-weight: 650;
         }
 
+        /* UX04 · identidad común, sin forzar estilos de selección del DOM. */
+        .siams-territorio-head {
+            border-left: 4px solid var(--siams-verde-2);
+            padding: .2rem 0 .25rem 1rem;
+            margin: .2rem 0 .65rem;
+        }
+        .siams-territorio-eye {
+            text-transform: uppercase; letter-spacing: .11em;
+            font-size: .72rem; font-weight: 700;
+            color: var(--text-color); opacity: .74;
+        }
+        .siams-territorio-head h1 {
+            font-size: clamp(1.65rem, 3vw, 2.1rem);
+            line-height: 1.16; letter-spacing: -.025em;
+            color: var(--text-color); padding: 0;
+            margin: .35rem 0 .25rem;
+        }
+        .siams-territorio-head p {
+            font-size: .91rem; line-height: 1.5; margin: 0;
+            color: var(--text-color); opacity: .84;
+        }
+        @media (max-width: 640px) {
+            .siams-territorio-head { padding-left: .75rem; }
+        }
+
         /* HERO */
         .hero {
             padding: clamp(1.6rem, 4vw, 3.2rem);
@@ -205,7 +230,7 @@ def aplicar_estilos():
             border: 1px solid var(--siams-borde);
             border-radius: 18px;
             padding: 1.25rem 1.35rem;
-            min-height: 170px;
+            min-height: 0;
             box-shadow: var(--siams-sombra);
             margin-bottom: 0.8rem;
         }

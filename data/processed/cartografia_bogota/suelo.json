@@ -1,0 +1,27 @@
+{
+  "elementos": 20,
+  "vertices": 57107,
+  "limites": [
+    -74.44977952699998,
+    3.7310303408773633,
+    -73.98653427699998,
+    4.836779093841308
+  ],
+  "crs_declarado": null,
+  "campos": [
+    "localidad",
+    "vlnconsoli"
+  ],
+  "clave": "suelo",
+  "titulo": "Vulnerabilidad por degradación del suelo",
+  "entidad": "Secretaría Distrital de Ambiente - SDA",
+  "portal": "https://datosabiertos.bogota.gov.co/dataset/vulnerabilidad-degradacion-del-suelo-bogota-d-c",
+  "recurso": "https://mapas.ambientebogota.gov.co/server/rest/services/cambio_climatico/Vulnerabilidad_climatica/MapServer/1",
+  "licencia": "Creative Commons Attribution 4.0",
+  "fecha_dato": "No indicada",
+  "fecha_descarga": "2026-12-17T17:05:30+00:00",
+  "sha256_original": "16a7ae14dad901a8fa005b7ac3ba7a829673d8840a372d66125ac9c01be5d89d",
+  "catalogo_verificado": true,
+  "archivo_manual": false,
+  "sha256_procesado": "bb54a9a6b32a55f1e3e8e0953a2754e41ea705b6e302404b402f898b9ca55a48"
+}

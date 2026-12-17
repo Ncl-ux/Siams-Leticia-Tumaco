@@ -1,0 +1,27 @@
+{
+  "elementos": 20,
+  "vertices": 57107,
+  "limites": [
+    -74.44977952699998,
+    3.731030341000064,
+    -73.98653427699998,
+    4.836779094000065
+  ],
+  "crs_declarado": null,
+  "campos": [
+    "cls_cldagu",
+    "localidad"
+  ],
+  "clave": "calidad",
+  "titulo": "Vulnerabilidad por calidad del agua",
+  "entidad": "Secretaría Distrital de Ambiente - SDA",
+  "portal": "https://datosabiertos.bogota.gov.co/dataset/vulnerabilidad-calidad-del-agua-bogota-d-c",
+  "recurso": "https://datosabiertos.bogota.gov.co/dataset/39c47946-fce5-4ed8-b7b6-8ade61945421/resource/697c9d45-3646-4356-8842-35c003912783/download/vulnerabilidad_agua.geojson",
+  "licencia": "Creative Commons Attribution 4.0",
+  "fecha_dato": "No indicada",
+  "fecha_descarga": "2026-12-17T17:05:08+00:00",
+  "sha256_original": "ce9c71bfccfee09f856a86f53fcd77cce393e900735fbf7f2de7d181739e395c",
+  "catalogo_verificado": true,
+  "archivo_manual": false,
+  "sha256_procesado": "119e22c6ff50d6021e54339b35a101ec2c7c17535e9325a39b31727548cc4f06"
+}

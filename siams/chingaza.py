@@ -7,6 +7,8 @@ import pandas as pd
 import plotly.graph_objects as go
 
 import streamlit as st
+from .ui_territorial import elegir_vista, cabecera_territorial
+from .descargas import csv_descarga
 
 from .chingaza_datos import BASE, NASA_COLUMNAS, referencia, leer_eaab, leer_nasa, climatologia_nasa, anual_completo
 
@@ -42,7 +44,7 @@ def segmentos(g):
 
 def mapa():
 
-    st.title('🗺️ Chingaza · Cuencas y red de drenaje')
+    cabecera_territorial(st, "Chingaza", 'Cuencas y red de drenaje')
 
     meta=json.loads((BASE/'cartografia.json').read_text(encoding='utf-8')); ref=meta['referencia']; capas=meta['capas']
 
@@ -132,7 +134,7 @@ def observaciones(variable=None, tendencias=False):
 
             fig=go.Figure(go.Scatter(x=exc,y=q,mode='lines')); fig.update_layout(title='Curva de duración de caudales medios mensuales',xaxis_title='Excedencia (%)',yaxis_title='m³/s'); st.plotly_chart(fig,width='stretch'); st.caption('No equivale a una curva de duración diaria.')
 
-        st.download_button('Descargar serie mensual seleccionada',s.to_csv(index=False,date_format='%Y-%m-%d').encode('utf-8-sig'),f'eaab_{cod}_mensual.csv','text/csv',key=f'chingaza_descarga_{variable}')
+        st.download_button('Descargar serie mensual seleccionada',csv_descarga(s, index=False, date_format='%Y-%m-%d'),f'eaab_{cod}_mensual.csv','text/csv',key=f'chingaza_descarga_{variable}')
 
 
 
@@ -140,11 +142,11 @@ def clima():
 
     from .precipitacion_satelital import mostrar_precipitacion_satelital
 
-    st.title('🌧️ Clima de Chingaza'); r=referencia(); st.caption(f'Referencia puntual PNN: {r["lat"]}, {r["lon"]}. No representa un promedio areal.')
+    cabecera_territorial(st, "Chingaza", 'Clima'); r=referencia(); st.caption(f'Referencia puntual PNN: {r["lat"]}, {r["lon"]}. No representa un promedio areal.')
 
-    tab1,tab2,tab3,tab4,tab5=st.tabs(['NASA POWER','CHIRPS / IMERG / NASA','Precipitación EAAB','IDEAM','Comparación mensual'])
+    vista_ch_clima = elegir_vista(st, 'Fuente o consulta', ['NASA POWER', 'CHIRPS / IMERG / NASA', 'Precipitación EAAB', 'IDEAM', 'Comparación mensual'], key='ux04_ch_clima', estilo='desplegable')
 
-    with tab1:
+    if vista_ch_clima == 'NASA POWER':
 
         d=leer_nasa(); st.caption('NASA POWER AG · estimación de grilla. Solo meses completos por variable; no se publican series diarias.')
 
@@ -152,14 +154,14 @@ def clima():
 
         else:
 
-            col=st.selectbox('Variable NASA POWER',list(NASA_COLUMNAS),format_func=lambda x:NASA_COLUMNAS[x],key='chingaza_nasa_var'); st.line_chart(d.set_index('fecha')[col],y_label=NASA_COLUMNAS[col]); st.dataframe(climatologia_nasa(),hide_index=True,width='stretch'); st.download_button('Descargar NASA POWER mensual',d.to_csv(index=False,date_format='%Y-%m-%d').encode('utf-8-sig'),'nasa_power_chingaza_mensual.csv','text/csv')
+            col=st.selectbox('Variable NASA POWER',list(NASA_COLUMNAS),format_func=lambda x:NASA_COLUMNAS[x],key='chingaza_nasa_var'); st.line_chart(d.set_index('fecha')[col],y_label=NASA_COLUMNAS[col]); st.dataframe(climatologia_nasa(),hide_index=True,width='stretch'); st.download_button('Descargar NASA POWER mensual',csv_descarga(d, index=False, date_format='%Y-%m-%d'),'nasa_power_chingaza_mensual.csv','text/csv')
 
-    with tab2: mostrar_precipitacion_satelital('Chingaza')
+    if vista_ch_clima == 'CHIRPS / IMERG / NASA': mostrar_precipitacion_satelital('Chingaza')
 
-    with tab3: observaciones('Precipitación')
+    if vista_ch_clima == 'Precipitación EAAB': observaciones('Precipitación')
 
-    with tab4: mostrar_ideam()
-    with tab5: mostrar_comparacion_precipitacion()
+    if vista_ch_clima == 'IDEAM': mostrar_ideam()
+    if vista_ch_clima == 'Comparación mensual': mostrar_comparacion_precipitacion()
 
 
 
@@ -177,19 +179,19 @@ def mostrar(seccion):
 
     elif seccion=='Hidrología':
 
-        st.title('💧 Hidrología superficial · Chingaza')
+        cabecera_territorial(st, "Chingaza", 'Hidrología superficial')
 
         # SIAMS_CHINGAZA_SWOT_COMPARTIDO
 
         from .swot import mostrar_gifs_swot, mostrar_tarjetas_swot
 
-        tab_q, tab_swot = st.tabs(['Caudales EAAB', 'Embalse Chuza · SWOT'])
+        vista_ch_hidro = elegir_vista(st, 'Ámbito de consulta', ['Caudales EAAB', 'Embalse Chuza · SWOT'], key='ux04_ch_hidro', estilo='ambito')
 
-        with tab_q:
+        if vista_ch_hidro == 'Caudales EAAB':
 
             observaciones('Caudal')
 
-        with tab_swot:
+        if vista_ch_hidro == 'Embalse Chuza · SWOT':
 
             st.caption('Fuente: HydroWeb / SWOT. Recursos satelitales compartidos con Bogotá, no registros diarios del Acueducto.')
 
@@ -199,7 +201,7 @@ def mostrar(seccion):
 
     elif seccion=='Estaciones y datos':
 
-        st.title('Estaciones del proyecto Chingaza'); st.caption(FUENTE); st.dataframe(pd.read_csv(BASE/'eaab_estaciones.csv',dtype={'estacion':str}),hide_index=True,width='stretch'); st.caption('Verificación cartográfica de coordenadas EAAB pendiente.')
+        cabecera_territorial(st, "Chingaza", 'Estaciones y datos'); st.caption(FUENTE); st.dataframe(pd.read_csv(BASE/'eaab_estaciones.csv',dtype={'estacion':str}),hide_index=True,width='stretch'); st.caption('Verificación cartográfica de coordenadas EAAB pendiente.')
 
         st.subheader('Estaciones IDEAM')
 
@@ -207,7 +209,7 @@ def mostrar(seccion):
 
     elif seccion=='Homogeneidad (A1)':
         from .chingaza_tendencias_ui import mostrar_homogeneidad_chingaza
-        st.title('Homogeneidad de series · Chingaza')
+        cabecera_territorial(st, "Chingaza", 'Homogeneidad de series')
         mostrar_homogeneidad_chingaza()
     elif seccion=='Análisis de tendencias':
 
@@ -215,17 +217,17 @@ def mostrar(seccion):
 
         from .chingaza_ideam import mostrar_ideam
 
-        st.title('📈 Tendencias hidroclimáticas · Chingaza')
+        cabecera_territorial(st, "Chingaza", 'Tendencias hidroclimáticas')
 
-        teaab,tideam,tsat,tsnht=st.tabs(['EAAB','IDEAM','Productos satelitales','Homogeneidad · SNHT'])
+        vista_ch_tendencias = elegir_vista(st, 'Consulta', ['EAAB', 'IDEAM', 'Productos satelitales', 'Homogeneidad · SNHT'], key='ux04_ch_tendencias', estilo='radio')
 
-        with teaab: observaciones(tendencias=True)
+        if vista_ch_tendencias == 'EAAB': observaciones(tendencias=True)
 
-        with tideam: mostrar_ideam()
+        if vista_ch_tendencias == 'IDEAM': mostrar_ideam()
 
-        with tsat: mostrar_tendencias_satelitales()
+        if vista_ch_tendencias == 'Productos satelitales': mostrar_tendencias_satelitales()
 
-        with tsnht: mostrar_homogeneidad_chingaza()
+        if vista_ch_tendencias == 'Homogeneidad · SNHT': mostrar_homogeneidad_chingaza()
 
         st.caption('Consulte GWSa y GGDI en Subsuelo y calidad del agua → Agua subterránea (GRACE).')
 
@@ -263,19 +265,19 @@ def _figura_estudio_chuza(nombre, pie):
 
 def geologia_chingaza():
 
-    st.title('🪨 Geología · Chingaza')
+    cabecera_territorial(st, "Chingaza", 'Geología')
 
     st.caption('Cuenca del río Chuza · Caracterización geológica y estructural')
 
     st.info('El alcance de los estudios es la cuenca del río Chuza y no la totalidad del PNN Chingaza. Las figuras son referencias documentales, no nuevas capas vectoriales.')
 
-    mapa_tab, unidades_tab, fuentes_tab = st.tabs(['Mapa geológico', 'Litología y estructuras', 'Fuentes y alcance'])
+    vista_ch_geologia = elegir_vista(st, 'Consulta', ['Mapa geológico', 'Litología y estructuras', 'Fuentes y alcance'], key='ux04_ch_geologia', estilo='radio')
 
-    with mapa_tab:
+    if vista_ch_geologia == 'Mapa geológico':
 
         _figura_estudio_chuza('mapa_geologico_chuza.png', 'Fuente: Fase I, UNAL–EAB (2013), figura 1, p. 19. Mapa geológico y muestras petrográficas. Recorte del informe original.')
 
-    with unidades_tab:
+    if vista_ch_geologia == 'Litología y estructuras':
 
         st.subheader('Unidades y comportamiento del macizo rocoso')
 
@@ -295,7 +297,7 @@ def geologia_chingaza():
 
         st.caption('Síntesis: Fase I, pp. 220–221; Fase II, pp. 174–175.')
 
-    with fuentes_tab:
+    if vista_ch_geologia == 'Fuentes y alcance':
 
         st.markdown(_FUENTE_GEO_CHUZA)
 
@@ -309,13 +311,13 @@ def geologia_chingaza():
 
 def hidrogeologia_chingaza():
 
-    st.title('💧 Hidrogeología · Chingaza')
+    cabecera_territorial(st, "Chingaza", 'Hidrogeología')
 
     st.caption('Modelo hidrogeológico conceptual de la cuenca del río Chuza')
 
-    modelo, unidades, alcance = st.tabs(['Modelo conceptual', 'Acuíferos y flujo', 'Alcance y fuentes'])
+    vista_ch_hidrogeologia = elegir_vista(st, 'Consulta', ['Modelo conceptual', 'Acuíferos y flujo', 'Alcance y fuentes'], key='ux04_ch_hidrogeologia', estilo='radio')
 
-    with modelo:
+    if vista_ch_hidrogeologia == 'Modelo conceptual':
 
         _figura_estudio_chuza('modelo_hidrogeologico_chuza.png', 'Fuente: GMAS–EAB (2016), Fase II, figura 17, p. 73. Modelo hidrogeológico conceptual; recorte del informe original.')
 
@@ -323,7 +325,7 @@ def hidrogeologia_chingaza():
 
         st.caption('Fase II, pp. 72–73 y 173–175. No es un modelo numérico calibrado.')
 
-    with unidades:
+    if vista_ch_hidrogeologia == 'Acuíferos y flujo':
 
         st.subheader('Espesores interpretados mediante geofísica')
 
@@ -341,7 +343,7 @@ def hidrogeologia_chingaza():
 
         st.caption('Fuente: Fase II, pp. 174–175.')
 
-    with alcance:
+    if vista_ch_hidrogeologia == 'Alcance y fuentes':
 
         st.markdown(_FUENTE_HIDRO_CHUZA)
 
@@ -367,7 +369,7 @@ def isotopos_chingaza():
 
     from .sedes_2026 import lmwl
 
-    st.title('🔬 Hidrología isotópica · Chingaza')
+    cabecera_territorial(st, "Chingaza", 'Hidrología isotópica')
 
     st.caption(_FUENTE_ISOTOPOS_CHINGAZA)
 
@@ -405,11 +407,11 @@ def isotopos_chingaza():
 
         return
 
-    diagrama, series, inventario, metodologia=st.tabs(['Diagrama isotópico','Evolución mensual','Estaciones y datos','Metodología y fuentes'])
+    vista_ch_isotopos = elegir_vista(st, 'Consulta', ['Diagrama isotópico', 'Evolución mensual', 'Estaciones y datos', 'Metodología y fuentes'], key='ux04_ch_isotopos', estilo='radio')
 
     labels={'d18O':'δ¹⁸O (‰ VSMOW)','d2H':'δ²H (‰ VSMOW)','exceso_deuterio':'Exceso de deuterio (‰)','estacion':'Totalizador','periodo':'Mes reportado'}
 
-    with diagrama:
+    if vista_ch_isotopos == 'Diagrama isotópico':
 
         fig=px.scatter(w,x='d18O',y='d2H',color='estacion',hover_data=['periodo','altitud_m','exceso_deuterio'],labels=labels,height=500)
 
@@ -429,7 +431,7 @@ def isotopos_chingaza():
 
         st.info('El ajuste utiliza mínimos cuadrados sin ponderación por precipitación. Seis meses de un solo año no permiten establecer una línea meteórica local climatológica definitiva ni cuantificar recarga.')
 
-    with series:
+    if vista_ch_isotopos == 'Evolución mensual':
 
         for variable in ('d18O','d2H','exceso_deuterio'):
 
@@ -439,15 +441,15 @@ def isotopos_chingaza():
 
             st.plotly_chart(fig,width='stretch')
 
-    with inventario:
+    if vista_ch_isotopos == 'Estaciones y datos':
 
         st.dataframe(w[['totalizador','estacion','altitud_m']].drop_duplicates(),hide_index=True,width='stretch')
 
         st.dataframe(w[['periodo','totalizador','estacion','d18O','d2H','exceso_deuterio']].rename(columns=labels),hide_index=True,width='stretch')
 
-        st.download_button('Descargar datos mensuales seleccionados (CSV)',w.to_csv(index=False).encode('utf-8-sig'),'chingaza_isotopos_lluvia_mensual.csv','text/csv',key='chingaza_iso_descarga')
+        st.download_button('Descargar datos mensuales seleccionados (CSV)',csv_descarga(w, index=False),'chingaza_isotopos_lluvia_mensual.csv','text/csv',key='chingaza_iso_descarga')
 
-    with metodologia:
+    if vista_ch_isotopos == 'Metodología y fuentes':
 
         st.markdown('**δ¹⁸O y δ²H:** composición isotópica expresada en ‰ respecto a VSMOW. **Exceso de deuterio:** d = δ²H − 8·δ¹⁸O, recalculado a partir de los pares originales. La referencia global es δ²H = 8·δ¹⁸O + 10 (Craig, 1961).')
 
@@ -514,7 +516,7 @@ def mostrar_comparacion_precipitacion():
     st.line_chart(tabla,y_label='Precipitación (mm/mes)')
     st.dataframe(met.round(3),hide_index=True,width='stretch')
     if (met['Meses comunes']<24).any(): st.warning('Al menos un producto tiene menos de 24 meses comunes; las métricas son especialmente sensibles a la muestra.')
-    st.caption('Sesgo y PBIAS positivos indican sobreestimación (satélite − observada). MAE y RMSE ideales: 0. r, NSE y KGE 2009 ideales: 1. Un resultado vacío indica que la métrica no está definida; no se sustituye por cero.')
+    st.caption('Sesgo y PBIAS positivos indican sobreestimación (satélite − observada). MAE y RMSE ideales: 0. r, NSE y ambas versiones de KGE ideales: 1. KGE 2012 es el indicador principal. Un resultado vacío indica que la métrica no está definida; no se sustituye por cero.')
     for producto in seleccion:
         par=tabla[['Observada',producto]].dropna()
         if par.empty: continue
@@ -524,7 +526,7 @@ def mostrar_comparacion_precipitacion():
             fig.update_layout(xaxis_title='Observada (mm/mes)',yaxis_title=producto+' (mm/mes)',height=390); st.plotly_chart(fig,width='stretch',key='ch_val_scatter_'+producto)
             regimen=par.groupby(par.index.month).mean().reindex(range(1,13)); st.line_chart(regimen,y_label='mm/mes');st.caption('Climatología calculada exclusivamente sobre meses pareados.')
     with st.expander('Alcance metodológico'):
-        st.markdown('**NSE:** 1 − Σ(sim−obs)² / Σ(obs−media obs)². **KGE 2009:** 1 − √[(r−1)² + (σsim/σobs−1)² + (μsim/μobs−1)²]. No se calculan POD ni FAR de eventos diarios a partir de totales mensuales. La validación espacial requiere extraer cada producto en la ubicación de la estación y considerar su resolución y representatividad.')
+        st.markdown('**NSE:** 1 − Σ(sim−obs)² / Σ(obs−media obs)². **KGE 2012 (principal):** 1 − √[(r−1)² + (γ−1)² + (β−1)²], con γ = CVsim/CVobs y β = μsim/μobs. **KGE 2009 (complementario):** reemplaza γ por α = σsim/σobs. CV = σ/μ. Ambos requieren al menos tres pares y series no constantes; una muestra corta no garantiza robustez. No se calculan POD ni FAR de eventos diarios a partir de totales mensuales. La validación espacial requiere extraer cada producto en la ubicación de la estación y considerar su resolución y representatividad.')
     datos=tabla.dropna(how='all').rename_axis('fecha').reset_index().assign(estacion=cod,fuente_observada=fuente,lat_referencia=ref['lat'],lon_referencia=ref['lon'])
-    st.download_button('Descargar comparación mensual',datos.to_csv(index=False,date_format='%Y-%m').encode('utf-8-sig'),'chingaza_comparacion_mensual.csv','text/csv',key='ch_val_desc')
-    st.download_button('Descargar métricas',met.assign(estacion=cod,fuente_observada=fuente,soporte='comun' if comun else 'pares').to_csv(index=False).encode('utf-8-sig'),'chingaza_metricas_precipitacion.csv','text/csv',key='ch_val_metricas')
+    st.download_button('Descargar comparación mensual',csv_descarga(datos, index=False, date_format='%Y-%m'),'chingaza_comparacion_mensual.csv','text/csv',key='ch_val_desc')
+    st.download_button('Descargar métricas',csv_descarga(met.assign(estacion=cod, fuente_observada=fuente, soporte='comun' if comun else 'pares'), index=False),'chingaza_metricas_precipitacion.csv','text/csv',key='ch_val_metricas')

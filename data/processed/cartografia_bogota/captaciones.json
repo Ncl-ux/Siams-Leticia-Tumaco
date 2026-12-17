@@ -1,0 +1,32 @@
+{
+  "elementos": 492,
+  "vertices": 492,
+  "limites": [
+    -74.18916019,
+    4.46920298,
+    -74.01977129,
+    4.82544594
+  ],
+  "crs_declarado": {
+    "type": "name",
+    "properties": {
+      "name": "EPSG:4326"
+    }
+  },
+  "campos": [
+    "estado",
+    "localidad"
+  ],
+  "clave": "captaciones",
+  "titulo": "Captaciones de agua subterránea",
+  "entidad": "Secretaría Distrital de Ambiente - SDA",
+  "portal": "https://datosabiertos.bogota.gov.co/dataset/punto-de-captacion-de-agua-subterranea",
+  "recurso": "https://datosabiertos.bogota.gov.co/dataset/21d3a94d-0486-4fe8-aec3-b800f2d80384/resource/f7d6b3b5-5bee-46ec-a221-a7aefc2e38f9/download/puntos_agua_subterranea.geojson",
+  "licencia": "Creative Commons Attribution 4.0",
+  "fecha_dato": "No indicada",
+  "fecha_descarga": "2026-12-17T17:01:47+00:00",
+  "sha256_original": "33cd346926165b6321c15a4469f6604e084b60142f675455a55ded486b6c028c",
+  "catalogo_verificado": true,
+  "archivo_manual": false,
+  "sha256_procesado": "cd4111cfeff53ef4539dcd2e20e416d396e2e8ea292774691e8ede9b924e6c5c"
+}
