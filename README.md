@@ -1,265 +1,223 @@
-# SIAMS | Semillero de Investigación en Agua y Modelación Subterránea
+# SIAMS · Observatorio hidroambiental
 
-**Plataforma hidroambiental de consulta, exploración y visualización territorial** desarrollada en el marco del Semillero SIAMS de la **Universidad Nacional de Colombia**.
+**Semillero de Investigación en Agua y Modelación Subterránea**  
+Universidad Nacional de Colombia · Sede Bogotá
 
-SIAMS reúne información sobre clima, agua superficial, aguas subterráneas, coberturas de la tierra y cartografía para facilitar la lectura ambiental de distintos territorios vinculados con las sedes de la Universidad Nacional de Colombia. Su propósito es acercar datos técnicos a estudiantes, investigadores y comunidades mediante mapas, indicadores, series temporales y recursos visuales interactivos.
+![Versión](https://img.shields.io/badge/SIAMS-1.0-146c5c) ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-Observatorio-146c5c?logo=streamlit&logoColor=white) ![Pruebas](https://img.shields.io/badge/Versi%C3%B3n%20p%C3%BAblica-694%20pruebas%20aprobadas-146c5c)
 
-> [!IMPORTANT]
-> **Estado: prototipo académico en revisión.** La plataforma integra productos de distintas fuentes, escalas y periodos. No reemplaza los datos oficiales, estudios de detalle, instrumentos de gestión del riesgo ni decisiones técnicas de las autoridades competentes. Las salidas exploratorias deben verificarse antes de utilizarse en publicaciones, diseño o toma de decisiones.
+SIAMS es una plataforma académica de consulta, análisis y visualización de información hidroambiental. Integra observaciones de campo, registros institucionales, productos satelitales y cartografía para apoyar la investigación sobre el clima, el agua superficial, el agua subterránea y sus relaciones con el territorio.
 
-## 1. Territorios incluidos
+El observatorio busca facilitar el acceso a información técnica y ofrecer herramientas reproducibles para estudiantes, investigadores y comunidades interesadas en la gestión integral del recurso hídrico.
 
-Actualmente la interfaz contempla **siete territorios**:
+**[Repositorio](https://github.com/Ncl-ux/Siams-Leticia-Tumaco)** · **[Documentación técnica](docs/SIAMS_1_0.md)** · **[Metodología científica](docs/SIAMS_1_0_METODOLOGIA.md)** · **[Créditos](CREDITOS.md)**
 
-| Territorio en SIAMS | Referencia institucional | Enfoque disponible en el prototipo |
+> [!NOTE]
+> **Versión 1.0 — diciembre de 2026.** La versión pública candidata incorpora la actualización integral del observatorio y la caracterización hidroambiental de Bogotá. Sus resultados son de carácter académico y exploratorio; no sustituyen estudios de detalle, certificaciones oficiales ni decisiones de las autoridades competentes.
+
+## 1. Territorios
+
+El observatorio comprende siete sedes universitarias y Chingaza como territorio de estudio adicional.
+
+| Territorio | Referencia institucional | Información destacada |
 |---|---|---|
-| **Bogotá** | Sede Bogotá | Ubicación multiescala y cartografía piloto. |
-| **Leticia** | Sede Amazonia | Climatología, mapas ambientales, productos SWOT y análisis regional de agua subterránea, según disponibilidad. |
-| **Tumaco** | Sede Tumaco | Comparación IDEAM–NASA POWER, coberturas, cartografía, ríos Mira y Rosario mediante SWOT. |
-| **Medellín** | Sede Medellín | Clima, geología, coberturas, cartografía e información SWOT. |
-| **San Andrés** | Sede Caribe | Clima, hidrogeología insular, cartografía y coberturas diferenciadas por zona. |
-| **Arauca** | Sede Orinoquía | Clima IDEAM–NASA POWER, cartografía, coberturas, Landsat y productos SWOT. |
-| **La Paz** | Sede de La Paz | Climatología, cartografía de ubicación y productos disponibles para exploración territorial. |
+| **Bogotá** | Sede Bogotá | Clima, cartografía distrital, análisis piezométricos, hidrogeoquímica, isotopía, hidráulica subterránea, geofísica y demanda del campus. |
+| **Leticia** | Sede Amazonia | Clima, niveles subterráneos, calidad del agua, contexto fluvial, SWOT y GRACE. |
+| **Tumaco** | Sede Tumaco | Contraste hidroclimático, coberturas, fisicoquímica y observaciones SWOT de los ríos Mira y Rosario. |
+| **Medellín** | Sede Medellín | Clima, geología, coberturas, cartografía y productos SWOT disponibles. |
+| **San Andrés** | Sede Caribe | Clima, hidrogeología insular, cartografía y coberturas diferenciadas. |
+| **Arauca** | Sede Orinoquía | Hidroclimatología, fisicoquímica, coberturas, productos satelitales y cartografía. |
+| **La Paz** | Sede de La Paz | Climatología, información territorial y productos de monitoreo disponibles. |
+| **Chingaza** | Territorio de estudio | Hidroclimatología, precipitación satelital, relieve, geología, coberturas y contexto de embalses. |
 
-**Nota de clasificación:** cuando los archivos de MapBiomas lo permiten, la aplicación mantiene separados **SA (San Andrés)** y **SAC (San Andrés Costa)**. Estos códigos no son equivalentes ni deben fusionarse automáticamente.
+La cobertura espacial y temporal depende de cada fuente. No todas las herramientas están disponibles en todos los territorios. En los productos MapBiomas se mantienen separados los códigos SA (San Andrés) y SAC (San Andrés Costa) cuando corresponda.
 
-La cantidad de información y su nivel de validación **no son iguales** en todos los territorios. Dentro de la aplicación se identifican componentes *Completos*, *En proceso*, *Pendientes* o *Sin datos*; esta clasificación indica avance de integración y no constituye una certificación de calidad científica.
+## 2. Herramientas y fuentes de información
 
-## 2. ¿Qué permite consultar SIAMS?
+| Componente | Consulta y análisis | Fuentes principales |
+|---|---|---|
+| Hidroclimatología | Series, climatologías, contrastes y cobertura temporal | IDEAM / DHIME, NASA POWER, CHIRPS, IMERG |
+| Tendencias y homogeneidad | Mann–Kendall, Hamed–Rao, pendiente de Sen, Pettitt y SNHT | Series climáticas disponibles |
+| Agua superficial | Series fluviales, elevaciones y contexto hidrográfico | SWOT / HydroWeb, IDEAM, cartografía institucional |
+| Agua subterránea | Niveles, fluctuaciones, anomalías regionales y GGDI | Registros de monitoreo, GRACE/GRACE-FO y GLDAS |
+| Hidrogeoquímica | Parámetros fisicoquímicos, balance iónico, facies y diagramas Piper, Stiff y Gibbs | Registros de campo y laboratorio |
+| Isotopía | δ¹⁸O, δ²H, exceso de deuterio y comparación de firmas | Campañas de monitoreo disponibles |
+| Hidráulica subterránea | Pruebas de bombeo, recuperación y estimaciones de parámetros hidráulicos | Ensayos y estudios de campo |
+| Geofísica y suelos | Sondeos eléctricos, modelos de resistividad y contexto estratigráfico | Estudios geotécnicos y geofísicos |
+| Demanda y aprovechamiento | Estadísticas de consumo y escenarios de captación de lluvia | Registros institucionales y precipitación |
+| Cartografía y coberturas | Mapas interactivos, relieve, coberturas y evolución satelital | Datos Abiertos Bogotá, MapBiomas, Landsat, Sentinel-2, DEM y cartografía institucional |
 
-| Componente | Fuente o producto principal | Cobertura temporal de referencia* | Nivel de análisis | Estado de uso |
-|---|---|---|---|---|
-| **Clima y estaciones** | IDEAM / DHIME y NASA POWER | Depende del Excel y de la estación consultados | Estación o celda climática | Integrado; validación pendiente según variable y sede |
-| **Tendencias** | Series climáticas disponibles; Mann–Kendall y pendiente de Sen | Según longitud de la serie útil | Temporal | Exploratorio; requiere controles de homogeneidad y autocorrelación |
-| **Agua subterránea** | Anomalías GWSa derivadas de GRACE/GRACE-FO y GLDAS | Según NetCDF disponible, aproximadamente desde 2002 | Regional | Exploratorio; no equivale al nivel de un pozo |
-| **Ríos** | SWOT, mediante datos procesados de HydroWeb | Desde la misión SWOT, según observaciones disponibles | Tramos fluviales (*reaches*) | Exploratorio; sujeto a filtros de calidad |
-| **Coberturas de la tierra** | MapBiomas Colombia | Series CSV disponibles de 1985–2024 | Clases y subclases territoriales | Exploratorio; depende de la colección y zona |
-| **Evolución satelital** | Landsat y Sentinel-2 | Fechas efectivamente procesadas (se incluyen productos de 2024–2025) | Escenas e índices | Visualización de productos procesados |
-| **Cartografía** | Mapas temáticos y composiciones elaboradas en QGIS | Según fecha de cada fuente o mapa | Local, municipal, regional y nacional | Consulta de referencia; verificar escala, SRC y autoría |
-| **Calidad y monitoreo** | IRCA, datos de estaciones, sondeos y registros que se integren | Según disponibilidad y autorización | Punto, estación o territorio | Desarrollo progresivo; no se inventan mediciones ausentes |
+La interfaz agrupa las herramientas en **Inicio, Territorio, Clima y datos, Subsuelo y calidad del agua, Monitoreo y Proyecto**. Las consultas se presentan según la información disponible, con filtros, gráficas, mapas, controles de calidad y opciones de descarga cuando corresponda.
 
-\* **Los intervalos de esta tabla no garantizan cobertura continua ni completitud.** La fecha efectiva, la resolución, las unidades, el sistema de referencia y la procedencia deben revisarse para cada producto individual.
+## 3. Bogotá · Caracterización hidroambiental
 
-### Funcionalidades de la interfaz
+La actualización 1.0 amplía la caracterización de Ciudad Universitaria mediante productos estadísticos derivados de la información de la Oficina de Gestión Ambiental (OGA) de la Sede Bogotá. Estos productos complementan las fuentes abiertas y no se confunden con los registros del conjunto del Distrito Capital.
 
-La aplicación, construida con **Python + Streamlit**, organiza la consulta en los grupos **Inicio**, **Territorio**, **Clima y datos**, **Subsuelo y calidad del agua**, **Monitoreo** y **Proyecto**. Según la sección y los archivos disponibles, presenta:
+### Análisis del campus
 
-- Fichas de las sedes, indicadores, mapas e información contextual.
-- Series, regímenes climáticos y comparaciones entre fuentes, sin fusionarlas indiscriminadamente.
-- Exploración de tendencias mediante Mann–Kendall y pendiente de Sen.
-- Coberturas de MapBiomas, animaciones Landsat/Sentinel-2 y productos fluviales SWOT.
-- Mapas QGIS en PDF, cartografía temática y fichas de procedencia.
-- Anomalías regionales de almacenamiento subterráneo (GWSa) y análisis exploratorio GGDI.
-- Indicadores de disponibilidad de datos y advertencias cuando faltan fuentes.
+| Línea | Productos de consulta pública |
+|---|---|
+| Piezometría | Medianas, cobertura, percentiles y comparaciones interanuales de profundidad reportada. |
+| Clima | Estadísticas mensuales de estaciones meteorológicas del campus. |
+| Precipitación y agua subterránea | Correlaciones de Pearson y Spearman, ventanas antecedentes y rezagos temporales. |
+| Hidrogeoquímica e isotopía | Facies, conductividad, diagramas agrupados, firmas isotópicas resumidas y exceso de deuterio. |
+| Hidráulica | Ajustes de pérdidas de pozo, eficiencia y estimaciones de transmisividad. |
+| Geofísica | Ajustes eléctricos exploratorios, sensibilidad de espesores y controles de calidad. |
+| Consumo de agua | Demanda facturada, estadísticas y escenarios de aprovechamiento de agua lluvia. |
 
-## 3. Instalación local
+**Fuente:** Oficina de Gestión Ambiental de la Sede Bogotá, Universidad Nacional de Colombia. Procesamiento e interpretación académica: SIAMS.
 
-### Requisitos previos
+La versión pública emplea resultados derivados y agrupados. Los archivos originales, mediciones individuales, informes, videos y la propuesta hidrogeológica hipotética no forman parte de la distribución pública. El alcance de divulgación de los productos derivados debe respetar la finalidad académica y las condiciones institucionales de uso.
 
-- **Python 3.12** recomendado para reproducir el entorno de desarrollo.
-- **Git** para clonar y actualizar el repositorio.
-- Navegador web moderno.
-- Espacio de almacenamiento suficiente para los mapas, archivos de datos y animaciones que se incluyan en la instalación.
+### Cartografía ambiental distrital
 
-### Obtener el código
+| Grupo | Capas interactivas |
+|---|---|
+| Hidrogeología | Puntos de captación de agua subterránea |
+| Red hidrográfica | Corrientes, microcuencas y subcuencas |
+| Coberturas | Cobertura de la tierra 2014 |
+| Vulnerabilidad ambiental | Disponibilidad hídrica, calidad del agua y degradación del suelo |
+
+Las ocho capas proceden de [Datos Abiertos Bogotá](https://datosabiertos.bogota.gov.co/), con atribución y licencia CC BY 4.0 registrada en sus metadatos. Los mapas de vulnerabilidad corresponden a escenarios con horizonte 2040, no a mediciones actuales. El visor utiliza caché y geometrías simplificadas para acelerar la visualización, conservando las geometrías originales.
+
+Más información: [cartografía distrital](docs/BOGOTA_CARTOGRAFIA_DISTRITAL.md) · [productos estadísticos OGA](docs/BOGOTA_OGA_PUBLICA.md).
+
+## 4. Instalación local
+
+**Requisitos:** Git, Python 3.12 recomendado, navegador moderno y espacio suficiente para los productos cartográficos y satelitales.
+
+La rama de producción prevista es `mejoras-revision-siams`. Para ejecutar los cambios de la versión 1.0 antes de su integración en producción, seleccionar `publicacion-bogota-v1`.
 
 ```bash
-git clone https://github.com/Ncl-ux/Siams-Leticia-Tumaco.git
+git clone -b mejoras-revision-siams https://github.com/Ncl-ux/Siams-Leticia-Tumaco.git
 cd Siams-Leticia-Tumaco
 ```
 
-> Si ya tienes el proyecto abierto en Visual Studio Code, **no necesitas clonarlo otra vez**: usa la terminal dentro de esa carpeta.
-
-### Crear y activar un entorno virtual
-
-**Windows (PowerShell):**
+**Windows (PowerShell)**
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Si Python 3.12 no está registrado en `py`, utiliza `python -m venv .venv` con la versión instalada. Si PowerShell restringe la activación, se puede ejecutar directamente `.\.venv\Scripts\python.exe` sin activar el entorno.
-
-**Linux, macOS o Codespaces:**
+**Linux y macOS**
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
-### Instalar dependencias
+**Instalar dependencias y ejecutar**
 
 ```bash
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-```
-
-Para visualizar mapas PDF, `requirements.txt` debe incluir estas dependencias si la versión instalada de Streamlit las requiere:
-
-```text
-streamlit[pdf]
-pymupdf
-```
-
-Si aparecen avisos por falta de un motor de PDF, comprueba que instalaste las dependencias **en el mismo entorno virtual** que ejecuta Streamlit.
-
-### Iniciar la aplicación
-
-```bash
+python -m pip check
 python -m streamlit run app.py
 ```
 
-Streamlit indicará en la terminal la dirección local de acceso, habitualmente `http://localhost:8501`.
+Acceder a `http://localhost:8501` o a la dirección indicada en la terminal. Para detener el servidor, usar `Ctrl + C`. El archivo `requirements-lock.txt` registra las versiones del entorno de referencia; para una reproducción controlada, consultar la [guía de operación](docs/SIAMS_1_0_OPERACION.md).
 
-Para detener la aplicación, presiona **Ctrl + C** en la terminal.
+La instalación pública no requiere disponer de las bases originales de la OGA. Mantener desactivado el modo privado `SIAMS_OGA_LOCAL` en cualquier despliegue público.
 
-### Comprobar la instalación
-
-```bash
-python -m py_compile app.py
-python -c "import streamlit, pandas, plotly; print('Dependencias principales disponibles')"
-```
-
-La compilación comprueba **sintaxis**, pero no garantiza que todas las hojas de Excel, gráficos y mapas estén disponibles. Es necesario recorrer las siete sedes y las secciones que correspondan.
-
-## 4. Estructura del repositorio
-
-La estructura A5 separa datos, scripts reproducibles y recursos visuales; los módulos de SIAMS leen los datos desde `data/processed/`.
+## 5. Arquitectura del repositorio
 
 ```text
 Siams-Leticia-Tumaco/
-├── app.py                     # Interfaz principal de Streamlit
-├── siams/                     # Módulos de la aplicación
-├── scripts/                   # Descarga, procesamiento y verificación A5
+├── app.py                    # Punto de entrada de Streamlit
+├── siams/                    # Navegación, análisis, lectores y visualización
+├── scripts/                  # Descarga, procesamiento y verificación
 ├── data/
-│   ├── raw/swot/              # plot_*.csv originales de HydroWeb
-│   ├── processed/clima/       # Excel IDEAM y NASA POWER
-│   ├── processed/swot/        # Tablas por reach_id
-│   ├── processed/grace/       # NetCDF y tablas derivadas
-│   ├── processed/hidrogeoquimica/
-│   ├── processed/mapbiomas/
-│   └── processed/landsat/
-├── Animaciones_SWOT/          # GIF (sin modificar)
-├── Tarjetas_SWOT/             # PNG técnicos (sin modificar)
-├── Coberturas_MapBiomas/      # Recursos visuales
-├── Landsat/ y Sentinel/       # Recursos visuales
-├── Mapas_Qgis/ y Mapas_Tematicos/
-├── Fotos_Sedes/ y Recursos_Hidrogeoquimica/
-├── tests/ y docs/
-├── README.md y .gitignore
-└── requirements.txt
+│   ├── raw/                  # Fuentes originales redistribuibles, cuando existan
+│   └── processed/            # Productos estructurados por componente
+│       ├── cartografia_bogota/
+│       └── oga_publica_bogota/
+├── docs/                     # Metodologías, operación y validación
+├── tests/                    # Pruebas automatizadas
+├── .github/workflows/        # CI y actualización de datos
+├── .streamlit/config.toml    # Tema visual
+├── requirements.txt
+├── requirements-lock.txt
+├── CREDITOS.md
+└── README.md
 ```
 
-Las descargas originales aún no disponibles se incorporarán progresivamente a `data/raw/`. No crear copias adicionales de Excel o CSV procesados en las carpetas visuales. Consulta `data/README.md` para la trazabilidad y las limitaciones de A5.
+Los recursos cartográficos, fotografías y animaciones históricas conservan sus carpetas específicas. Los módulos de análisis están separados de los datos para facilitar mantenimiento, pruebas y actualización. Consultar [data/README.md](data/README.md) y [scripts/README.md](scripts/README.md) para los procedimientos históricos de procesamiento.
 
-### Convención de nombres
+## 6. Actualización, validación y reproducibilidad
 
-- Preferir nombres descriptivos y estables, **sin espacios iniciales o finales**, tildes ni caracteres especiales en las rutas de datos.
-- Para nombres de archivos procesados, preferir minúsculas y guion bajo: `nasa_power_tumaco.xlsx`, `mapbiomas_arauca_nivel_1.gif`.
-- Conservar los códigos que diferencian zonas o productos, como `SA` y `SAC`, y los identificadores de tramos SWOT cuando correspondan.
-- Registrar el año o periodo cuando sea necesario para evitar confundir versiones.
-- Al renombrar archivos o carpetas, actualizar también sus referencias en el código y probar la aplicación **antes** de confirmar los cambios con Git.
+El repositorio incorpora flujos de GitHub Actions para pruebas y actualización semanal de fuentes seleccionadas, entre ellas NASA POWER, CHIRPS, IDEAM e IMERG cuando se dispone de las credenciales necesarias. La ejecución efectiva depende de la configuración del repositorio y de la disponibilidad de cada fuente. GRACE, los estudios institucionales y la cartografía no deben suponerse actualizados por ese mismo proceso.
 
-## 5. Datos, procedencia y reproducibilidad
+### Evidencia de validación de la versión 1.0
 
-Los archivos incluidos en SIAMS proceden de entidades externas y de procesamientos académicos. **Su presencia en el repositorio no implica que el equipo sea propietario de los datos originales o que exista permiso para redistribuirlos.**
+| Control | Resultado registrado |
+|---|---:|
+| Pruebas de la rama pública (`617c25b5`) | **694 aprobadas · 0 fallos · 2 advertencias** |
+| Pruebas de la rama de investigación (`05bf92b8`) | 703 aprobadas · 0 fallos |
+| Rutas públicas auditadas en RC3 | 211/211, sin errores de interfaz |
+| Vistas privadas auditadas en RC3 | 48/48, sin errores de interfaz |
+| Indicadores de referencia reproducidos en RC3 | 13/13 |
 
-Para cada conjunto de datos se debe mantener una ficha con, como mínimo:
+Los controles de RC3 corresponden al commit `3974b9f8` y preceden a la incorporación de la cartografía distrital y la modalidad pública OGA. No constituyen una nueva auditoría integral del despliegue de producción. La evidencia documenta el funcionamiento y la reproducibilidad de resultados seleccionados, no una certificación científica independiente.
 
-| Campo requerido | Qué documentar |
+Para comprobar la instalación:
+
+```bash
+python -m compileall -q app.py siams tests
+python -m pytest -q
+```
+
+Para actualizar las capas distritales, revisar primero los metadatos y condiciones de uso:
+
+```bash
+python scripts/descargar_cartografia_bogota.py --help
+```
+
+La actualización de los productos OGA requiere un entorno autorizado, exportación controlada y revisión de los resultados derivados; no se realiza automáticamente en la aplicación pública. No todas las series históricas pueden reconstruirse íntegramente a partir del repositorio.
+
+## 7. Documentación
+
+| Documento | Contenido |
 |---|---|
-| Fuente responsable | Entidad, equipo o publicación original. |
-| Producto y versión | Nombre técnico, colección, nivel de procesamiento y fecha de consulta. |
-| Periodo | Fechas inicial y final efectivas y faltantes relevantes. |
-| Unidades y zona horaria | Unidad real de cada campo; UTC o hora local cuando corresponda. |
-| Cobertura espacial | Coordenadas, estación, celda, *reach*, área de estudio y SRC. |
-| Control de calidad | Filtros, criterios de exclusión y registros descartados. |
-| Procesamiento | Script, parámetros, transformaciones y versión de dependencias. |
-| Licencia y crédito | Condiciones de uso, enlace original y atribución exigida. |
+| [SIAMS 1.0](docs/SIAMS_1_0.md) | Índice de la documentación y alcance de RC3 |
+| [Operación y arquitectura](docs/SIAMS_1_0_OPERACION.md) | Instalación, mantenimiento, estructura y actualización |
+| [Metodología científica](docs/SIAMS_1_0_METODOLOGIA.md) | Ecuaciones, supuestos y criterios de interpretación |
+| [Validación](docs/SIAMS_1_0_VALIDACION.md) | Auditorías, pruebas y controles de publicación |
+| [Bogotá: productos OGA](docs/BOGOTA_OGA_PUBLICA.md) | Alcance y metodología de los productos agrupados |
+| [Bogotá: cartografía distrital](docs/BOGOTA_CARTOGRAFIA_DISTRITAL.md) | Capas, fuentes, metadatos y visualización |
+| [Actualización de sedes 2026](docs/actualizacion_sedes_2026.md) | Integración de información territorial y monitoreo |
+| [Créditos](CREDITOS.md) | Fuentes y contribuciones |
 
-**Pendiente de implementación:** centralizar estos metadatos en un inventario versionado y publicar los scripts/cuadernos que generan los Excel, NetCDF, CSV derivados y animaciones. El repositorio actual no permite asegurar una reproducción completa de todos esos productos desde los datos crudos.
+## 8. Alcance científico y uso responsable
 
-## 6. Limitaciones científicas conocidas
+- Las series de IDEAM y NASA POWER corresponden a escalas y métodos distintos; los resultados de tendencia requieren revisar completitud, homogeneidad y autocorrelación, especialmente en la precipitación histórica de Tumaco.
+- Las unidades de los productos climáticos, la radiación y los totales de precipitación se deben verificar según sus metadatos; las discrepancias históricas requieren revisión antes de un uso definitivo.
+- Las anomalías GWSa de GRACE/GLDAS representan almacenamiento regional, no niveles de pozos ni recarga puntual. La trazabilidad de algunos productos históricos sigue siendo parcial. SWOT conserva sus limitaciones espaciales, temporales y de referencia vertical.
+- Los balances iónicos, las facies, los diagramas hidroquímicos y las firmas isotópicas orientan hipótesis. No demuestran por sí solos el origen del agua ni certifican su potabilidad. El IRCA académico no equivale a vigilancia sanitaria oficial.
+- Las correlaciones lluvia–nivel no demuestran causalidad ni cuantifican la recarga. Los ajustes de bombeo no establecen un caudal sostenible; los modelos eléctricos no determinan por sí solos la litología o la continuidad de acuíferos.
+- La cartografía debe interpretarse con su escala, fecha, referencia espacial y licencia. Las geometrías simplificadas son exclusivamente visuales. Las capas y recursos pesados pueden depender del rendimiento del dispositivo y la conectividad.
 
-1. **Precipitación de Tumaco:** la serie IDEAM presenta indicios de cambios de resolución o consistencia entre periodos. Las tendencias no deben interpretarse como evidencia concluyente de cambio climático antes de verificar homogeneidad, metadatos y estaciones cercanas.
-2. **Radiación solar:** está pendiente verificar y normalizar las unidades de los archivos derivados de NASA POWER. Las etiquetas de visualización deben corresponder a la unidad efectivamente almacenada (por ejemplo, MJ/m²/día o kWh/m²/día, según el procesamiento).
-3. **Precipitación agregada:** las columnas que representan totales mensuales o anuales no deben seguir rotuladas como si contuvieran precipitación diaria.
-4. **NASA POWER frente a IDEAM:** sus diferencias responden, entre otros factores, a escalas y metodologías de estimación distintas. No deben sustituirse automáticamente las mediciones locales con celdas de reanálisis.
-5. **GRACE/GLDAS:** GWSa representa una **anomalía regional de almacenamiento**. No es profundidad del nivel freático, nivel de un pozo ni recarga puntual. También está pendiente completar metadatos del NetCDF y la cita de la metodología original.
-6. **SWOT:** las observaciones dependen del tramo, fechas de paso y calidad del producto. Las fichas e imágenes no reemplazan la consulta del dato original con sus indicadores de calidad.
-7. **Mapas y coberturas:** las escalas, fuentes, proyecciones, fechas y permisos pueden variar. Los PDF de QGIS requieren verificación individual de sus metadatos de exportación.
-8. **Móvil y conectividad:** las visualizaciones, PDF y GIF pesados pueden tardar en cargar en celulares o redes de baja velocidad; la optimización multimedia sigue en progreso.
+### Privacidad y ética
 
-Estas limitaciones se mantienen documentadas incluso cuando la aplicación se ejecuta sin errores.
+SIAMS reconoce los principios FAIR y CARE para el manejo responsable de información, especialmente en contextos comunitarios e indígenas. No se deben divulgar coordenadas de pozos domésticos, puntos de abastecimiento familiar, datos personales ni documentos de acceso restringido sin autorización. La cartografía de pozos de Leticia requiere revisión específica de divulgación; una advertencia en el README no sustituye una restricción efectiva de acceso. Revisar también los metadatos de fotografías y otros recursos.
 
-## 7. Ética, privacidad y datos comunitarios
+Las bases originales de la OGA y los materiales internos se conservan fuera de la distribución pública. No incorporar credenciales, bases privadas, informes internos ni resultados restringidos al historial de Git. Los productos derivados deben revisarse conforme al propósito autorizado y conservar su atribución institucional.
 
-El trabajo debe considerar los principios **FAIR** (encontrabilidad, accesibilidad, interoperabilidad y reutilización) y **CARE** (beneficio colectivo, autoridad para controlar, responsabilidad y ética), especialmente en datos procedentes de comunidades y territorios indígenas.
+## 9. Citación, licencias y contribuciones
 
-**No se deben divulgar coordenadas de pozos domésticos, puntos de abastecimiento familiar u otra información sensible sin revisar su origen, sus condiciones de uso y las autorizaciones correspondientes.** El mapa de pozos de Leticia fue señalado para revisión prioritaria; debe retirarse de la publicación pública o mantenerse restringido hasta contar con una decisión documentada con las fuentes y la comunidad pertinente. Incluir esta advertencia en el README **no sustituye retirar o restringir el archivo ni sus versiones públicas**.
+**Citación sugerida del software:**
 
-Las fotografías y mapas de terceros deben contar con crédito de autor, procedencia y permiso o base jurídica de utilización. Antes de publicar fotografías se deben revisar metadatos EXIF que puedan contener información de ubicación no prevista.
+> Semillero de Investigación en Agua y Modelación Subterránea (SIAMS). (2026). *SIAMS: observatorio hidroambiental, versión 1.0* [Software académico]. Universidad Nacional de Colombia. https://github.com/Ncl-ux/Siams-Leticia-Tumaco
 
-## 8. Citación y licencias
+La citación del observatorio no reemplaza las referencias de los datos, publicaciones, imágenes y métodos originales. La licencia de cada fuente externa conserva sus propias condiciones. La formalización de una licencia general del código y de `CITATION.cff` requiere aprobación del equipo; no se declara aquí una licencia abierta para todo el repositorio.
 
-**Estado actual: pendiente de formalización.** No se declara una licencia abierta sobre el proyecto mientras no exista un archivo `LICENSE` aprobado por el equipo o la institución correspondiente. La ausencia de ese archivo **no** significa que todos los contenidos puedan reutilizarse libremente.
+Las contribuciones deben realizarse en ramas de trabajo, documentar sus fuentes y cambios, superar las pruebas correspondientes y presentarse mediante un Pull Request. La integración en producción se realiza sobre `mejoras-revision-siams`. No subir archivos privados o pesados sin revisión previa.
 
-Antes de publicar una versión de referencia académica, se propone:
+### Próximas líneas de trabajo
 
-- Incorporar `CITATION.cff` con autores autorizados, nombre del proyecto, versión, fecha y enlace del repositorio.
-- Definir y aprobar una licencia para **código original**, por separado de la licencia de materiales gráficos o audiovisuales propios.
-- Identificar las licencias **de cada fuente externa**, que prevalecen sobre cualquier licencia general del repositorio.
-- Completar los créditos de fotografías, figuras, mapas y productos satelitales.
-- Documentar la referencia bibliográfica completa del producto regional GWSa de Romero y Piña (2025), tras verificarla en su fuente original.
-
-**Citación provisional del software** (hasta contar con `CITATION.cff`):
-
-> Semillero de Investigación en Agua y Modelación Subterránea (SIAMS). (2026). *SIAMS: plataforma hidroambiental* [Prototipo de software]. Universidad Nacional de Colombia. https://github.com/Ncl-ux/Siams-Leticia-Tumaco
-
-Esta referencia identifica el prototipo, pero **no reemplaza** la citación de los datos, imágenes, algoritmos o publicaciones de terceros.
-
-## 9. Estado del desarrollo y próximas tareas
-
-La plataforma continúa en desarrollo. Las prioridades incluyen:
-
-- Validar la homogeneidad de precipitación IDEAM en Tumaco y revisar otras series con cambios de resolución.
-- Corregir y documentar unidades y metadatos climáticos y del NetCDF GWSa.
-- Incorporar scripts reproducibles y pruebas automatizadas.
-- Mejorar la accesibilidad en celulares y producir animaciones más ligeras.
-- Completar licencias, créditos, citas y la revisión ética del mapa de pozos de Leticia.
-- Optimizar el repositorio y evitar incluir `.venv`, cachés y archivos temporales en Git.
-- Desarrollar fichas comprensibles para usuarios no especialistas y nuevas herramientas de monitoreo cuando existan datos validados.
-
-Las modificaciones se desarrollan en ramas de trabajo y deben comprobarse antes de incorporarse a `main`.
-
-## 10. Contribuciones y equipo
-
-SIAMS es un proyecto académico colaborativo. Las mejoras, correcciones de datos y aportes metodológicos deben registrar su procedencia y ser revisados antes de publicarse.
-
-Flujo recomendado para colaborar:
-
-1. Crear una rama descriptiva a partir de una versión estable.
-2. Registrar qué archivos se modificaron y por qué.
-3. Probar la aplicación y revisar las siete sedes relacionadas con el cambio.
-4. Presentar los cambios mediante una *pull request* para su revisión.
-5. No subir datos personales, ubicaciones sensibles, credenciales ni archivos pesados sin autorización.
-
-**Responsable institucional, colaboradores y medio de contacto:** pendientes de confirmar con el equipo antes de su publicación. No se incluyen nombres sin autorización.
+La siguiente etapa se orienta a ampliar la cartografía ambiental de los demás territorios, mejorar el rendimiento general, incorporar campañas de monitoreo y avanzar en la validación científica de los análisis y de las hipótesis hidrogeológicas.
 
 ---
 
-*Documento de trabajo actualizado para la reorganización técnica de SIAMS (octubre de 2026). Las afirmaciones científicas y los permisos de redistribución siguen sujetos a verificación de las fuentes originales.*
-
-## Reproducibilidad de datos · revisión A5 (octubre de 2026)
-
-El código de la plataforma permanece en `siams/`. Los scripts de obtención, consolidación y verificación se documentan en `scripts/`. Los datos originales se ubican en `data/raw/` y los productos estructurados usados por la plataforma en `data/processed/`. Los PDF, PNG y GIF permanecen en sus carpetas de recursos para mantener la compatibilidad visual.
-
-Para verificar la migración de archivos, ejecutar `python scripts/verificar_a5.py`. Para rehacer las tablas exploratorias SWOT a partir de 80 exportaciones HydroWeb, ejecutar `python scripts/procesar_swot.py --out data/processed/swot_regenerado_revision`; no sustituir las tablas publicadas hasta comparar la versión regenerada. NASA POWER puede descargarse y transformarse con `python scripts/nasa_power.py --help`. Los ejemplos, las advertencias y los datos todavía no reproducibles se encuentran en [`data/README.md`](data/README.md) y [`docs/PLAN_VALIDACION_A5.md`](docs/PLAN_VALIDACION_A5.md).
-
-**Importante:** la migración conserva los datos procesados recibidos, pero no demuestra que los archivos históricos de IDEAM, GRACE/GLDAS, MapBiomas, Landsat o Sentinel puedan reconstruirse sin obtener las fuentes y scripts que faltan. Tampoco autoriza a publicar mediciones personales, pozos ni recursos con licencia no verificada.
-
-## Actualización de sedes 2026
-
-Niveles de agua subterránea, pruebas de bombeo, isótopos, fisicoquímica de Arauca/Tumaco, carga de datos de
-campo (XUE Hub) y actualización semanal automática: ver `docs/actualizacion_sedes_2026.md`.
+**SIAMS · Universidad Nacional de Colombia**  
+Investigación, monitoreo y modelación de los recursos hídricos.  
+*Documentación actualizada el 17 de diciembre de 2026.*
