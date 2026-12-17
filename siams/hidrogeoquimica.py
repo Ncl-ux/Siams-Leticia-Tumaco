@@ -11,6 +11,7 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
+from .ui_territorial import elegir_vista, cabecera_territorial
 from .descargas import csv_descarga
 
 from .graficos import estilo_hidrogeoquimica as _leyenda
@@ -248,22 +249,23 @@ def _series(df):
 
 
 def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
-    st.title(f"🧪 Hidrogeoquímica · {territorio}")
+    cabecera_territorial(st, territorio, "Hidrogeoquímica")
     st.caption("SIAMS · Datos de laboratorio, cálculos reproducibles y diagramas interactivos")
-    st.markdown(
-        "**¿Para qué sirve este apartado?** Permite conocer qué características "
-        "tiene el agua analizada en el laboratorio y explorar posibles diferencias "
-        "entre muestras. Por ejemplo, puedes revisar su acidez, sales, turbiedad "
-        "y los parámetros disponibles para una evaluación de calidad."
-    )
-    st.markdown(
-        '<div class="soft-box"><strong>Empieza en tres pasos:</strong> '
-        '<strong>1.</strong> Usa la base de Leticia, sube un Excel/CSV o ingresa una muestra. '
-        '<strong>2.</strong> Revisa el panorama general y elige una muestra en la calculadora. '
-        '<strong>3.</strong> Explora los diagramas y las comparaciones, leyendo las notas '
-        'de interpretación debajo de cada gráfica.</div>',
-        unsafe_allow_html=True,
-    )
+    with st.expander("Guía de uso y primeros pasos", expanded=False):
+        st.markdown(
+            "**¿Para qué sirve este apartado?** Permite conocer qué características "
+            "tiene el agua analizada en el laboratorio y explorar posibles diferencias "
+            "entre muestras. Por ejemplo, puedes revisar su acidez, sales, turbiedad "
+            "y los parámetros disponibles para una evaluación de calidad."
+        )
+        st.markdown(
+            '<div class="soft-box"><strong>Empieza en tres pasos:</strong> '
+            '<strong>1.</strong> Usa la base de Leticia, sube un Excel/CSV o ingresa una muestra. '
+            '<strong>2.</strong> Revisa el panorama general y elige una muestra en la calculadora. '
+            '<strong>3.</strong> Explora los diagramas y las comparaciones, leyendo las notas '
+            'de interpretación debajo de cada gráfica.</div>',
+            unsafe_allow_html=True,
+        )
     with st.expander("Diccionario rápido: palabras que encontrarás aquí", expanded=False):
         st.markdown(
             "**pH:** indica si el agua es ácida, neutra o básica. Un valor bajo "
@@ -343,8 +345,8 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
     )
     if df.bandera.fillna("").astype(str).str.strip().ne("").any():
         st.warning("La base trae observaciones metodológicas. Revisa fechas, tipo de muestra, identificación de puntos y unidades antes de interpretar conclusiones.")
-    tabs=st.tabs(["📊 Panorama", "🧪 Calculadora y muestra", "📐 Diagramas", "📈 Evolución", "📁 Datos y método"])
-    with tabs[0]:
+    vista_fq_vista = elegir_vista(st, 'Consulta', ['📊 Panorama', '🧪 Calculadora y muestra', '📐 Diagramas', '📈 Evolución', '📁 Datos y método'], key=f"ux04_fq_vista_{territorio}", estilo='desplegable')
+    if vista_fq_vista == '📊 Panorama':
         st.subheader("Indicadores por muestra")
         st.markdown(
             "**¿Qué estoy viendo?** Cada barra representa el **IRCA base** calculado "
@@ -387,7 +389,7 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             _leyenda(fig,"Control exploratorio: conductividad estimada y medida","CE medida (µS/cm)","CE estimada (µS/cm)")
             st.plotly_chart(fig,width="stretch")
             st.caption("La CE estimada por conductividades iónicas límite es una comprobación aproximada, no un sustituto de la medición; Na⁺+K⁺ se usan según su procedencia; si ambos faltan y el cierre lo permite, se infieren suponiendo Na para la CE.")
-    with tabs[1]:
+    if vista_fq_vista == '🧪 Calculadora y muestra':
         st.markdown(
             "**Vamos muestra por muestra.** Aquí puedes identificar qué "
             "parámetros cumplen los criterios usados, cuáles no y cuáles quedaron "
@@ -451,7 +453,7 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
         else: st.info("El balance requiere pH, alcalinidad, durezas cálcica y magnésica, Cl⁻, SO₄²⁻, nitratos y fluoruros, con cargas no nulas.")
         st.caption("Si ambos Na⁺ y K⁺ están reportados se utilizan sus valores (aplicando la regla LD cuando corresponda). Si ambos faltan, el cierre por diferencia es exploratorio y no valida el análisis. Si falta solo uno, no se completa por diferencia.")
         st.dataframe(muestra[["parametro","valor","signo","unidad","metodo","bandera"]],hide_index=True,width="stretch")
-    with tabs[2]:
+    if vista_fq_vista == '📐 Diagramas':
         st.subheader("Diagramas hidrogeoquímicos")
         st.markdown(
             "**¿Para qué sirven estos dibujos?** Son maneras de resumir qué "
@@ -499,7 +501,7 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             g,cuenta=_gibbs(df,iones,alternativo,regla_ld)
             if cuenta: st.plotly_chart(g,width="stretch")
             else: st.info("No hay muestras con SDT aproximado positivo y razones iónicas calculables para Gibbs.")
-    with tabs[3]:
+    if vista_fq_vista == '📈 Evolución':
         st.markdown(
             "**¿Ha cambiado el agua con el tiempo?** Selecciona un parámetro "
             "para comparar sus mediciones entre campañas. Cada color es un "
@@ -508,7 +510,7 @@ def mostrar_hidrogeoquimica(territorio: str = "Leticia") -> None:
             "estadística ni un cambio permanente."
         )
         _series(df)
-    with tabs[4]:
+    if vista_fq_vista == '📁 Datos y método':
         st.subheader("Base consolidada y trazabilidad")
         st.markdown(
             "**¿Por qué es importante guardar los datos?** Porque una gráfica "

@@ -50,7 +50,7 @@ SUBMENUS = {
 }
 
 
-def opciones_de_contenido(territorio: str, grupo: str) -> list[str]:
+def opciones_de_contenido(territorio: str, grupo: str, oga_local: bool = False) -> list[str]:
     """Devuelve un menú independiente sin alterar las opciones base."""
     opciones_submenu = list(SUBMENUS[grupo])
     if grupo == 'Clima y datos' and territorio in ('Leticia', 'Bogotá'):
@@ -58,6 +58,10 @@ def opciones_de_contenido(territorio: str, grupo: str) -> list[str]:
     # SIAMS_IDEAM_CLIMA_V2
     if grupo == 'Territorio' and territorio == 'Leticia':
         opciones_submenu.insert(opciones_submenu.index('Hidrología') + 1, 'Río Amazonas (ANA / IDEAM)')
+    if territorio == "Bogotá" and grupo == "Proyecto" and oga_local:
+        from .oga_navegacion import MODELO, modelo_disponible
+        if modelo_disponible():
+            opciones_submenu.insert(0, MODELO)
     return opciones_submenu
 
 
@@ -95,7 +99,8 @@ def mostrar_navegacion(icono: Path | None, version: str) -> tuple[str, str, str]
         key="siams_nav_grupo",
     )
 
-    opciones_submenu = opciones_de_contenido(territorio, grupo)
+    from .oga_navegacion import local_activo
+    opciones_submenu = opciones_de_contenido(territorio, grupo, local_activo(territorio, st))
     if len(opciones_submenu) == 1:
         seccion = opciones_submenu[0]
     else:

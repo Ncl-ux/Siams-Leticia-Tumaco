@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from .ui_territorial import cabecera_territorial
 from .descargas import csv_descarga
 
 from .graficos import estilo_serie_publica as _grafico
@@ -93,20 +94,9 @@ def _rango_rio_publico() -> pd.DataFrame:
 
 
 def _portada() -> None:
-    st.markdown('''<style>
-    .siams-le-hero {background:linear-gradient(120deg,#123D42,#176E67 60%,#276883);
-      border-radius:17px;padding:21px 24px;margin:10px 0 16px;color:#fff}
-    .siams-le-hero h2{color:#fff!important;margin:4px 0 8px!important;
-      font-size:1.55rem!important;line-height:1.25!important}
-    .siams-le-hero p{margin:0;color:#e6f7f4!important;line-height:1.6;
-      font-size:.91rem;max-width:850px}
-    .siams-le-eye{font-size:.73rem;letter-spacing:.11em;color:#bbe9e2;font-weight:700}
-    </style>
-    <div class="siams-le-hero"><div class="siams-le-eye">SIAMS · SEDE AMAZONIA</div>
-    <h2>Agua subterránea y monitoreo · Leticia</h2>
-    <p>Relaciones entre pozos, lluvias, río Amazonas y almacenamiento GRACE.
-    Cada señal conserva su escala, su procedencia y sus límites de interpretación.</p>
-    </div>''',unsafe_allow_html=True)
+    cabecera_territorial(st, 'Leticia', 'Agua subterránea y monitoreo',
+                        'Relaciones entre pozos, lluvias, río Amazonas y almacenamiento GRACE. '
+                        'Cada señal conserva su escala, su procedencia y sus límites de interpretación.')
 
 
 def _panorama() -> None:

@@ -20,6 +20,7 @@ def buscar_humedad_territorio(territorio: str, raiz: Path | None = None) -> dict
 
 def mostrar_humedad_territorio(territorio: str) -> None:
     import streamlit as st
+    from .ui_territorial import elegir_vista
     st.subheader(f'Origen de humedad atmosférica · {territorio}')
     st.markdown('Explora la distribución temporal y espacial de la humedad rastreada y su contribución promedio mensual desde regiones hidrográficas y océanos.')
     archivos = buscar_humedad_territorio(territorio)
@@ -27,9 +28,9 @@ def mostrar_humedad_territorio(territorio: str) -> None:
         st.info(f'Aún no hay productos de rastreo de humedad disponibles para {territorio}.')
         return
     st.caption('Periodo del rastreo de humedad: 1990–2019. Productos visuales procesados externamente.')
-    tab_video, tab_clima = st.tabs(['Rastreo temporal de humedad', 'Climatología y contribución de humedad'])
+    vista_humedad_vista = elegir_vista(st, 'Consulta', ['Rastreo temporal de humedad', 'Climatología y contribución de humedad'], key=f"ux04_humedad_vista_{territorio}", estilo='ambito')
     clave = _normalizar(territorio).replace(' ', '_')
-    with tab_video:
+    if vista_humedad_vista == 'Rastreo temporal de humedad':
         st.markdown('#### Evolución mensual del rastreo de humedad')
         ruta = archivos.get('video')
         if ruta:
@@ -38,7 +39,7 @@ def mostrar_humedad_territorio(territorio: str) -> None:
             st.download_button('Descargar animación MP4', data=ruta.read_bytes(), file_name=f'{clave}_origen_humedad_1990-2019.mp4', mime='video/mp4', key=f'humedad_video_{clave}')
         else:
             st.info('Animación no disponible.')
-    with tab_clima:
+    if vista_humedad_vista == 'Climatología y contribución de humedad':
         st.markdown('#### Precipitación y contribución promedio multianual de humedad')
         ruta = archivos.get('climatologia')
         if ruta:

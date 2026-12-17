@@ -73,3 +73,6 @@ _netrc
 /_auditoria_siams/
 /SIAMS_Inventario_*.zip
 /inventario_siams.py
+
+# Cartografía distrital descargada: revisar licencia, atributos y tamaño antes de publicar.
+/data/processed/cartografia_bogota/

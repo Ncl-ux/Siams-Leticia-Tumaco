@@ -11,6 +11,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from .ui_territorial import cabecera_territorial
 from .descargas import csv_descarga
 from .bombeo import (columnas_faltantes_bombeo, metrica_reportada, preparar_bombeo,
                      texto_presente, transmisividades_graficables)
@@ -64,7 +65,7 @@ def _pozos() -> pd.DataFrame:
 
 
 def mostrar_niveles(territorio: str) -> None:
-    st.title(f"💧 Niveles de agua subterránea – {territorio}")
+    cabecera_territorial(st, territorio, "Niveles de agua subterránea")
     if territorio not in ARCH_NIVELES:
         st.info("Esta sede no tiene pozos con monitoreo de nivel en SIAMS.")
         return
@@ -137,7 +138,7 @@ def mostrar_cargar_datos_campo() -> None:
 
 # ----------------------------------------------------------------------------- bombeo
 def mostrar_pruebas_bombeo(territorio: str) -> None:
-    st.title(f"🛠️ Pruebas de bombeo – {territorio}")
+    cabecera_territorial(st, territorio, "Pruebas de bombeo")
     p = PROC / "bombeo" / "resumen_pruebas_bombeo.csv"
     if not p.exists():
         st.warning("No se encontró el resumen de pruebas de bombeo.")
@@ -222,7 +223,7 @@ def _piper(d: pd.DataFrame) -> go.Figure:
 
 
 def mostrar_fq_sede(territorio: str) -> None:
-    st.title(f"🧪 Hidrogeoquímica de {territorio}")
+    cabecera_territorial(st, territorio, "Hidrogeoquímica")
     pl, pi = PROC / "hidrogeoquimica" / "fq_sedes_largo.csv", PROC / "hidrogeoquimica" / "fq_sedes_iones.csv"
     if not pl.exists():
         st.info("Sin resultados fisicoquímicos procesados para esta sede.")
@@ -277,7 +278,7 @@ def lmwl(d: pd.DataFrame) -> tuple[float, float, int]:
 
 
 def mostrar_isotopos(territorio: str) -> None:
-    st.title(f"🔬 Isótopos estables en precipitación – {territorio}")
+    cabecera_territorial(st, territorio, "Isótopos estables en precipitación")
     d = _isotopos()
     if d.empty:
         st.info("Base nacional de isótopos no disponible.")

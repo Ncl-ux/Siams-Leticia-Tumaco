@@ -1,0 +1,32 @@
+{
+  "elementos": 20,
+  "vertices": 57107,
+  "limites": [
+    -74.44977952699998,
+    3.731030341000064,
+    -73.98653427699998,
+    4.836779094000065
+  ],
+  "crs_declarado": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::4686"
+    }
+  },
+  "campos": [
+    "localidad",
+    "vlnconsoli"
+  ],
+  "clave": "disponibilidad",
+  "titulo": "Vulnerabilidad por disponibilidad hídrica",
+  "entidad": "Secretaría Distrital de Ambiente - SDA",
+  "portal": "https://datosabiertos.bogota.gov.co/dataset/vulnerabilidad-disponibilidad-hidrica",
+  "recurso": "https://datosabiertos.bogota.gov.co/dataset/fb20fbcb-659f-4263-ac5b-11edba7e6b50/resource/3c186c9b-c5f0-441a-84e9-45f75cb8d505/download/vulnerabilidad_disponibilidad_hidrica.geojson",
+  "licencia": "Creative Commons Attribution 4.0",
+  "fecha_dato": "No indicada",
+  "fecha_descarga": "2026-12-17T17:04:42+00:00",
+  "sha256_original": "533319631a586054317298bf4c8755a6d66c17419da4d33158ad27548ab8c861",
+  "catalogo_verificado": true,
+  "archivo_manual": false,
+  "sha256_procesado": "6cea7b1b45419d8c28e256b3cf21791e4d8ed20f0dd419c80d49748073b94421"
+}

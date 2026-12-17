@@ -1,0 +1,13 @@
+# Acento institucional nativo. No modifica los colores semánticos de alerta.
+# Temas conmutables de Streamlit (sin fijar fondos ni colores de gráficas).
+[theme.light]
+primaryColor = "#146c5c"
+
+[theme.dark]
+primaryColor = "#70c9b4"
+
+[theme.light.sidebar]
+primaryColor = "#70c9b4"
+
+[theme.dark.sidebar]
+primaryColor = "#70c9b4"

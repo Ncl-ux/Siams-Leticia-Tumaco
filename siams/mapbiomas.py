@@ -13,6 +13,7 @@ import tempfile
 import re
 
 import streamlit as st
+from .ui_territorial import elegir_vista
 from .descargas import csv_descarga
 import streamlit.components.v1 as components
 import pandas as pd
@@ -569,12 +570,10 @@ def mostrar_analisis_natural_antropico(nombre_territorio: str, codigo: str) -> N
             "no se incluye en los porcentajes de Natural y Antrópica."
         )
 
-    t_dist, t_evol, t_comp, t_datos = st.tabs([
-        "Distribución anual", "Evolución histórica", "Cambios entre años", "Datos y descargas",
-    ])
+    vista_antnat_vista = elegir_vista(st, 'Consulta', ['Distribución anual', 'Evolución histórica', 'Cambios entre años', 'Datos y descargas'], key=f"ux04_antnat_vista_{clave}", estilo='radio')
     colores = {"Natural": "#208b47", "Antrópica": "#df9454"}
 
-    with t_dist:
+    if vista_antnat_vista == 'Distribución anual':
         actual = pd.DataFrame({
             "Clase": ["Natural", "Antrópica"],
             "Valor": [fila["Natural"], fila["Antrópica"]],
@@ -600,7 +599,7 @@ def mostrar_analisis_natural_antropico(nombre_territorio: str, codigo: str) -> N
             hide_index=True, width="stretch",
         )
 
-    with t_evol:
+    if vista_antnat_vista == 'Evolución histórica':
         modo = st.radio(
             "Visualizar", [etiqueta_superficie, "Participación (%)"],
             horizontal=True, key=f"{clave}_modo",
@@ -630,7 +629,7 @@ def mostrar_analisis_natural_antropico(nombre_territorio: str, codigo: str) -> N
         fig.update_layout(height=490, hovermode="x unified", margin=dict(l=15, r=15, t=60, b=15))
         st.plotly_chart(fig, width="stretch", key=f"{clave}_evolucion")
 
-    with t_comp:
+    if vista_antnat_vista == 'Cambios entre años':
         c_ini, c_fin = st.columns(2)
         with c_ini:
             inicio = st.selectbox("Año inicial", anios, index=0, key=f"{clave}_inicio")
@@ -674,7 +673,7 @@ def mostrar_analisis_natural_antropico(nombre_territorio: str, codigo: str) -> N
                 mime="text/csv", key=f"{clave}_desc_comparacion",
             )
 
-    with t_datos:
+    if vista_antnat_vista == 'Datos y descargas':
         st.write(f"**Archivo fuente:** `{ruta.name}`")
         st.dataframe(
             datos.rename(columns={"Valor": etiqueta_superficie}),
@@ -890,8 +889,8 @@ def mostrar_analisis_coberturas_nivel(nombre_territorio: str, codigo: str, nivel
         colores = {fila["Clase"]: COLORES_COBERTURAS.get(fila["Nivel 1"], "#78909c") for _, fila in datos.iterrows()}
     else:
         colores = COLORES_COBERTURAS
-    t_anual, t_serie, t_cambio, t_datos = st.tabs(["Distribución anual", "Evolución histórica", "Cambios entre años", "Datos y descargas"])
-    with t_anual:
+    vista_cobertura_vista = elegir_vista(st, 'Consulta', ['Distribución anual', 'Evolución histórica', 'Cambios entre años', 'Datos y descargas'], key=f"ux04_cobertura_vista_{clave}", estilo='radio')
+    if vista_cobertura_vista == 'Distribución anual':
         visibles = distribucion[distribucion["Área (ha)"] > 0]
         if visibles.empty:
             st.info("No hay superficie clasificada para este año.")
@@ -901,7 +900,7 @@ def mostrar_analisis_coberturas_nivel(nombre_territorio: str, codigo: str, nivel
             fig.update_layout(height=520, margin=dict(l=20, r=20, t=60, b=30))
             st.plotly_chart(fig, width="stretch", key=f"{clave}_dona")
         st.dataframe(distribucion.sort_values("Área (ha)", ascending=False).round(2), hide_index=True, width="stretch")
-    with t_serie:
+    if vista_cobertura_vista == 'Evolución histórica':
         activas = datos.loc[datos[[str(a) for a in anios]].sum(axis=1) > 0, "Clase"].tolist()
         seleccion = st.multiselect("Clases que se muestran", activas, default=activas, key=f"{clave}_clases")
         modo = st.radio("Unidad del gráfico", ["Superficie (ha)", "Participación (%)"], horizontal=True, key=f"{clave}_unidad")
@@ -921,7 +920,7 @@ def mostrar_analisis_coberturas_nivel(nombre_territorio: str, codigo: str, nivel
             st.plotly_chart(fig, width="stretch", key=f"{clave}_serie")
             if modo == "Participación (%)":
                 st.caption("El porcentaje se calcula respecto a todas las clases del año. Ocultar una clase no recalcula el denominador.")
-    with t_cambio:
+    if vista_cobertura_vista == 'Cambios entre años':
         c1, c2 = st.columns(2)
         with c1:
             inicial = st.selectbox("Año inicial", anios, index=0, key=f"{clave}_inicio")
@@ -952,7 +951,7 @@ def mostrar_analisis_coberturas_nivel(nombre_territorio: str, codigo: str, nivel
                 st.info("Las superficies no presentan cambios entre los años elegidos.")
             st.caption("Cambio (%) = 100 × (área final − área inicial) / área inicial. Si se pasa de cero a un área positiva, el porcentaje queda sin definir. El cambio neto no identifica qué clases se transformaron en otras.")
             st.download_button("Descargar comparación CSV", data=csv_descarga(cambio, index=False), file_name=f"Cambios_cobertura_{codigo}_{inicial}_{final}.csv", mime="text/csv", key=f"{clave}_descarga_cambios")
-    with t_datos:
+    if vista_cobertura_vista == 'Datos y descargas':
         st.write(f"**Serie histórica:** {ruta_serie.name}")
         if ruta_anual:
             st.write(f"**Distribución anual:** {ruta_anual.name}")
@@ -993,14 +992,12 @@ def mostrar_coberturas_mapbiomas(nombre_territorio: str) -> None:
     else:
         codigo = codigos[0]
 
-    tab_uno, tab_dos, tab_antnat = st.tabs([
-        "🌳 Nivel 1", "🧩 Nivel 2", "🌿 Natural / antrópico",
-    ])
-    with tab_uno:
+    vista_cobertura_nivel = elegir_vista(st, 'Nivel de detalle', ['🌳 Nivel 1', '🧩 Nivel 2', '🌿 Natural / antrópico'], key=f"ux04_cobertura_nivel_{nombre_territorio}", estilo='radio')
+    if vista_cobertura_nivel == '🌳 Nivel 1':
         mostrar_analisis_coberturas_nivel(nombre_territorio, codigo, "Nivel 1")
-    with tab_dos:
+    if vista_cobertura_nivel == '🧩 Nivel 2':
         mostrar_analisis_coberturas_nivel(nombre_territorio, codigo, "Nivel 2")
-    with tab_antnat:
+    if vista_cobertura_nivel == '🌿 Natural / antrópico':
         mostrar_analisis_natural_antropico(nombre_territorio, codigo)
 
 __all__ = ['CARPETA_COBERTURAS', 'COBERTURAS_POR_TERRITORIO', 'COLORES_COBERTURAS', 'encontrar_csv_coberturas', 'MAPBIOMAS_GIFS_POR_TERRITORIO', 'MAPBIOMAS_GIFS_NOMBRES_ANTIGUOS', 'buscar_gif_mapbiomas', '_mostrar_gif_mapbiomas', 'mostrar_presentacion_cobertura_mapbiomas', 'buscar_csv_natural_antropico', '_tipo_natural_antropico', '_numero_antnat', 'cargar_csv_natural_antropico', 'mostrar_analisis_natural_antropico', 'cargar_csv_cobertura', 'preparar_cobertura_nivel', 'comparar_coberturas', 'mostrar_resumen_coberturas', 'mostrar_analisis_coberturas_nivel', 'mostrar_coberturas_mapbiomas']

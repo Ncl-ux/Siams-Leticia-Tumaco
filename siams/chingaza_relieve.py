@@ -2,6 +2,7 @@
 import json
 import pandas as pd
 import streamlit as st
+from .ui_territorial import elegir_vista, cabecera_territorial
 from .chingaza_datos import BASE
 
 def mostrar_relieve():
@@ -22,9 +23,9 @@ def mostrar_relieve():
     st.caption('GLO-30 es un modelo digital de superficie (DSM), no de terreno desnudo. No se transfiere a Chingaza el sesgo empírico de Leticia. Pendiente calculada por diferencias centrales en grilla métrica.')
 
 def mostrar():
-    st.title('🌿 Cobertura y relieve · Chingaza')
-    a,b=st.tabs(['Coberturas MapBiomas','Mapas y relieve'])
-    with a:
+    cabecera_territorial(st, "Chingaza", 'Cobertura y relieve')
+    vista_ch_relieve_vista = elegir_vista(st, 'Ámbito de consulta', ['Coberturas MapBiomas', 'Mapas y relieve'], key='ux04_ch_relieve_vista', estilo='ambito')
+    if vista_ch_relieve_vista == 'Coberturas MapBiomas':
         from .mapbiomas import mostrar_coberturas_mapbiomas
         mostrar_coberturas_mapbiomas("Chingaza")
-    with b: mostrar_relieve()
+    if vista_ch_relieve_vista == 'Mapas y relieve': mostrar_relieve()

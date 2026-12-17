@@ -1,0 +1,29 @@
+{
+  "elementos": 39,
+  "vertices": 18992,
+  "limites": [
+    -74.23008817899995,
+    4.268540119000022,
+    -73.99958318899996,
+    4.837010776000056
+  ],
+  "crs_declarado": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::4686"
+    }
+  },
+  "campos": [],
+  "clave": "microcuencas",
+  "titulo": "Microcuencas",
+  "entidad": "Empresa de Acueducto y Alcantarillado de Bogotá ESP - EAAB",
+  "portal": "https://datosabiertos.bogota.gov.co/dataset/microcuenca-bogota-d-c",
+  "recurso": "https://datosabiertos.bogota.gov.co/dataset/9d1bfe17-c795-4e13-b9be-494a62a87cab/resource/23f53609-ce55-4aac-999b-d9d5d9c4e34c/download/microcuenca.geojson",
+  "licencia": "Creative Commons Attribution 4.0",
+  "fecha_dato": "No indicada",
+  "fecha_descarga": "2026-12-17T17:03:07+00:00",
+  "sha256_original": "43ad67c0f0c869159cb55c7d5e1abf13ecc2ac4eb490d179e64b144aa6ae6b89",
+  "catalogo_verificado": true,
+  "archivo_manual": false,
+  "sha256_procesado": "2c103daedbf618f1ea83dfe0eac811cec22c1a6ea67fe09bc980c5727e059edd"
+}

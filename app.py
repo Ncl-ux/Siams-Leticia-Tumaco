@@ -3,6 +3,7 @@ from textwrap import dedent
 import logging
 
 import streamlit as st
+from siams.ui_territorial import elegir_vista, cabecera_territorial
 
 
 import pandas as pd
@@ -249,11 +250,16 @@ info = territorio_actual(territorio)
 
 from siams.chingaza import mostrar as mostrar_chingaza
 
+from siams.oga_navegacion import seleccionar_vista, mostrar_vista
+
+vista_oga = seleccionar_vista(st, territorio, seccion)
 if territorio == "Chingaza" and seccion in {"Mapa y territorio", "Clima", "Hidrología", "Estaciones y datos", "Análisis de tendencias", "Geología", "Hidrogeología", "Isótopos", "Homogeneidad (A1)"}:
     mostrar_chingaza(seccion)
 elif territorio == "Chingaza" and seccion in {"Hidrogeoquímica", "Pruebas de bombeo", "Calidad del agua e IRCA", "Niveles de agua subterránea", "Cargar datos de campo", "Monitoreo y curvas"}:
-    st.title(f"{seccion} · Chingaza")
+    cabecera_territorial(st, territorio, seccion, secundaria=vista_oga is not None)
     st.info("Componente pendiente de integración específica y revisión metodológica para Chingaza. No se muestran series de otras sedes.")
+elif mostrar_vista(st, territorio, seccion, vista_oga):
+    pass
 elif seccion == "Inicio":
     mostrar_encabezado(
         "Plataforma hidroambiental SIAMS",
@@ -441,7 +447,7 @@ elif seccion == "Resumen territorial":
 # =========================================================
 
 elif seccion == "Mapa y territorio":
-    st.title(f"🗺️ Ubicación territorial de {territorio}")
+    cabecera_territorial(st, territorio, "Mapa y territorio", 'Cartografía y ubicación de los puntos de estudio.', secundaria=vista_oga is not None)
 
     if territorio in MAPAS_UBICACION_QGIS:
         # Los territorios con tres PDF QGIS se muestran en navegación multiescala.
@@ -472,7 +478,7 @@ elif seccion == "Mapa y territorio":
 # =========================================================
 
 elif seccion == "Clima":
-    st.title(f"🌧️ Clima de {territorio}")
+    cabecera_territorial(st, territorio, "Clima regional", secundaria=vista_oga is not None)
     st.caption("SIAMS · análisis climático por fuente y calidad de datos")
 
     # -----------------------------------------------------
@@ -576,16 +582,9 @@ elif seccion == "Clima":
                     unsafe_allow_html=True,
                 )
 
-                tab_p, tab_t, tab_hr, tab_otras, tab_calidad, tab_tabla = st.tabs([
-                    "Precipitación",
-                    "Temperatura",
-                    "Humedad",
-                    "Viento, presión y radiación",
-                    "Calidad y decisión",
-                    "Tabla y descargas",
-                ])
+                vista_clima_observado = elegir_vista(st, 'Variable o consulta', ['Precipitación', 'Temperatura', 'Humedad', 'Viento, presión y radiación', 'Calidad y decisión', 'Tabla y descargas'], key=f"ux04_clima_observado_{territorio}", estilo='desplegable')
 
-                with tab_p:
+                if vista_clima_observado == 'Precipitación':
                     p_larga = pd.concat([
                         df[["Mes", "Precipitación IDEAM (mm)"]].rename(
                             columns={"Precipitación IDEAM (mm)": "Precipitación (mm)"}
@@ -621,7 +620,7 @@ elif seccion == "Clima":
                         f"El acumulado NASA es {abs(diferencia_p):.1f} % {relacion} que el IDEAM."
                     )
 
-                with tab_t:
+                if vista_clima_observado == 'Temperatura':
                     opciones_t = {
                         "Temperatura media": (
                             "Temperatura media IDEAM (°C)",
@@ -671,7 +670,7 @@ elif seccion == "Clima":
                         + nota_t
                     )
 
-                with tab_hr:
+                if vista_clima_observado == 'Humedad':
                     fig = go.Figure()
                     fig.add_trace(go.Scatter(
                         x=df["Mes"], y=df["Humedad IDEAM (%)"],
@@ -715,7 +714,7 @@ elif seccion == "Clima":
                             "Por eso se muestran ambas fuentes con advertencia."
                         )
 
-                with tab_otras:
+                if vista_clima_observado == 'Viento, presión y radiación':
                     opciones = {
                         "Viento a 2 m": "Viento a 2 m NASA (m/s)",
                         "Presión superficial": "Presión NASA (kPa)",
@@ -740,7 +739,7 @@ elif seccion == "Clima":
                         f"de {territorio} no contiene series equivalentes."
                     )
 
-                with tab_calidad:
+                if vista_clima_observado == 'Calidad y decisión':
                     st.subheader("Decisión de uso por variable")
                     st.dataframe(
                         decisiones_climaticas_ideam(control_ideam, territorio),
@@ -774,7 +773,7 @@ elif seccion == "Clima":
                         hide_index=True,
                     )
 
-                with tab_tabla:
+                if vista_clima_observado == 'Tabla y descargas':
                     st.dataframe(df.round(2), width="stretch", hide_index=True)
 
                     c1, c2 = st.columns(2)
@@ -883,14 +882,9 @@ elif seccion == "Clima":
                     unsafe_allow_html=True,
                 )
 
-            tab1, tab2, tab3, tab4 = st.tabs([
-                "Precipitación",
-                "Temperatura y humedad",
-                "Viento, presión y radiación",
-                "Tabla y descarga",
-            ])
+            vista_clima_regional = elegir_vista(st, 'Variable o consulta', ['Precipitación', 'Temperatura y humedad', 'Viento, presión y radiación', 'Tabla y descarga'], key=f"ux04_clima_regional_{territorio}", estilo='radio')
 
-            with tab1:
+            if vista_clima_regional == 'Precipitación':
                 fig = px.bar(
                     df,
                     x="Mes",
@@ -913,7 +907,7 @@ elif seccion == "Clima":
                     f"Mínimo mensual: {mes_min['Mes']} ({mes_min['Precipitación mensual (mm)']:.1f} mm)."
                 )
 
-            with tab2:
+            if vista_clima_regional == 'Temperatura y humedad':
                 fig = go.Figure()
                 fig.add_trace(go.Scatter(
                     x=df["Mes"],
@@ -959,7 +953,7 @@ elif seccion == "Clima":
                 )
                 st.plotly_chart(fig, width="stretch")
 
-            with tab3:
+            if vista_clima_regional == 'Viento, presión y radiación':
                 columnas_otras = [
                     "Viento a 2 m (m/s)",
                     "Presión superficial (kPa)",
@@ -983,7 +977,7 @@ elif seccion == "Clima":
                 else:
                     st.info("Estas variables no están disponibles en el archivo procesado.")
 
-            with tab4:
+            if vista_clima_regional == 'Tabla y descarga':
                 st.dataframe(df.round(2), width="stretch", hide_index=True)
                 if datos_reales and archivo_nasa is not None:
                     with open(archivo_nasa, "rb") as archivo_excel:
@@ -995,9 +989,10 @@ elif seccion == "Clima":
                             key=f"descarga_clima_{territorio}",
                         )
 
-    if territorio == "Bogotá":
+    if territorio == "Bogotá" and vista_oga is None:
         mostrar_contraste_clima_bogota()
-    mostrar_precipitacion_satelital(territorio)
+    if vista_oga is None:
+        mostrar_precipitacion_satelital(territorio)
 
 # =========================================================
 # ANÁLISIS DE TENDENCIAS · MANN-KENDALL + SEN
@@ -1012,7 +1007,7 @@ elif seccion == "Precipitación IDEAM":
         st.info("Selecciona Leticia o Bogotá para consultar precipitación IDEAM.")
 
 elif seccion == "Análisis de tendencias":
-    st.title(f"📈 Análisis de tendencias · {territorio}")
+    cabecera_territorial(st, territorio, "Análisis de tendencias", secundaria=vista_oga is not None)
     st.caption("Mann–Kendall original · Hamed–Rao con autocorrelación · pendiente de Sen")
 
     st.markdown(dedent("""
@@ -1304,7 +1299,7 @@ elif seccion == "Homogeneidad (A1)":
     elif territorio == "Bogotá":
         mostrar_homogeneidad_bogota()
     else:
-        st.title(f"🌧️ Homogeneidad de series · {territorio}")
+        cabecera_territorial(st, territorio, "Homogeneidad de series", secundaria=vista_oga is not None)
         st.info(
             "El análisis A1 con Pettitt, SNHT y contraste entre estaciones IDEAM "
             "está disponible inicialmente para Tumaco. Para este territorio aún "
@@ -1330,7 +1325,7 @@ elif seccion == "Río Amazonas (ANA / IDEAM)":
     mostrar_ana_leticia()
 
 elif seccion == "Hidrología":
-    st.title(f"💦 Hidrología de {territorio}")
+    cabecera_territorial(st, territorio, "Hidrología territorial", secundaria=vista_oga is not None)
 
     # Animaciones temporales y fichas técnicas SWOT disponibles para Leticia, Tumaco, Medellín y Arauca.
     mostrar_gifs_swot(territorio)
@@ -1412,10 +1407,12 @@ elif seccion == "Hidrología":
         )
 
     elif territorio == "Bogotá":
-        st.info(
-            "Bogotá ya cuenta con el piloto de ubicación multiescala en **Territorio → Mapa y territorio**. "
-            "La cartografía hidrológica temática queda para una siguiente fase."
-        )
+        from siams.bogota_cartografia import mostrar_cartografia
+        vista_distrital = elegir_vista(st, "Consulta territorial", ["Red hidrográfica", "Vulnerabilidad ambiental"], key="bogota_cartografia_hidro", estilo="ambito")
+        if vista_distrital == "Red hidrográfica":
+            mostrar_cartografia(st, ("corrientes", "microcuencas", "subcuencas"), key="bogota_red_hidrica")
+        elif vista_distrital == "Vulnerabilidad ambiental":
+            mostrar_cartografia(st, ("disponibilidad", "calidad", "suelo"), key="bogota_vulnerabilidad")
     else:
         st.info(
             f"El módulo hidrológico de {territorio} ya está habilitado, pero todavía no tiene "
@@ -1427,7 +1424,7 @@ elif seccion == "Hidrología":
 # =========================================================
 
 elif seccion == "Geología":
-    st.title(f"🪨 Geología de {territorio}")
+    cabecera_territorial(st, territorio, "Geología", secundaria=vista_oga is not None)
 
     tab1, tab2, tab3 = st.tabs(
         [
@@ -1493,7 +1490,7 @@ elif seccion == "Geología":
 # =========================================================
 
 elif seccion == "Hidrogeología":
-    st.title(f"💧 Hidrogeología de {territorio}")
+    cabecera_territorial(st, territorio, "Hidrogeología territorial", secundaria=vista_oga is not None)
 
     c1, c2, c3 = st.columns(3)
 
@@ -1525,6 +1522,9 @@ elif seccion == "Hidrogeología":
             "SENA – recurso académico de aguas subterráneas de Leticia",
             "El mapa se incorpora como referencia académica complementaria.",
         )
+    elif territorio == "Bogotá":
+        from siams.bogota_cartografia import mostrar_cartografia
+        mostrar_cartografia(st, ("captaciones",), key="bogota_captaciones")
     elif territorio == "San Andrés":
         st.subheader("Vulnerabilidad del acuífero")
         mostrar_mapa_imagen(
@@ -1584,10 +1584,10 @@ elif seccion == "Agua subterránea (GRACE)":
     # Leticia tiene una vista de síntesis independiente. El GRACE regional original
     # permanece accesible, pero no se duplica a continuación del observatorio.
     if territorio == "Leticia":
-        vista_grace = st.radio(
+        vista_grace = elegir_vista(st,
             "Vista de agua subterránea",
             ["Observatorio de Leticia", "GRACE regional · análisis avanzado"],
-            horizontal=True,
+            estilo="ambito",
             key="siams_grace_vista_leticia",
         )
     else:
@@ -1600,7 +1600,7 @@ elif seccion == "Agua subterránea (GRACE)":
         else:
             mostrar_grace_leticia()
     else:
-        st.title(f"🌐 Agua subterránea satelital · {territorio}")
+        cabecera_territorial(st, territorio, "Agua subterránea satelital", secundaria=vista_oga is not None)
         st.caption("GWSa + índice de sequía de agua subterránea (GGDI) · GRACE/GRACE-FO + GLDAS")
         # SIAMS_CHINGAZA_GRACE_REGIONAL
         if territorio == "Chingaza":
@@ -1692,15 +1692,12 @@ elif seccion == "Agua subterránea (GRACE)":
                         f"periodo: {meta_gws['fecha_inicial']:%Y-%m} a {meta_gws['fecha_final']:%Y-%m}."
                     )
 
-                    tab_serie, tab_clim, tab_ggdi, tab_mapa, tab_metodo = st.tabs([
-                        "Serie histórica",
-                        "Comportamiento mensual",
-                        "GGDI",
-                        "Mapa por fecha",
-                        "Cómo interpretarlo",
-                    ])
+                    vista_grace_regional = elegir_vista(
+                        st, 'Consulta GRACE', ['Serie histórica', 'Comportamiento mensual', 'GGDI', 'Mapa por fecha', 'Cómo interpretarlo'],
+                        key=f'ux04_grace_regional_{territorio}', estilo='desplegable',
+                    )
 
-                    with tab_serie:
+                    if vista_grace_regional == 'Serie histórica':
                         # M10: también en el GRACE ORIGINAL se conservan meses ausentes.
                         serie_grace_viz = _siams_meses_grace_con_vacios(df_gws, ["GWSa (cm)"])
                         fig = go.Figure()
@@ -1736,7 +1733,7 @@ elif seccion == "Agua subterránea (GRACE)":
                             key=f"descargar_gwsa_{territorio}",
                         )
 
-                    with tab_clim:
+                    if vista_grace_regional == 'Comportamiento mensual':
                         clim_gws = climatologia_gws(df_gws)
                         fig = px.bar(
                             clim_gws, x="Mes", y="GWSa (cm)",
@@ -1755,7 +1752,7 @@ elif seccion == "Agua subterránea (GRACE)":
                             f"**{fila_max['Mes']}** ({fila_max['GWSa (cm)']:.2f} cm)."
                         )
 
-                    with tab_ggdi:
+                    if vista_grace_regional == 'GGDI':
                         df_ggdi, meta_ggdi = calcular_ggdi(df_gws)
 
                         if not meta_ggdi.get("disponible", False) or df_ggdi.empty:
@@ -1953,7 +1950,7 @@ elif seccion == "Agua subterránea (GRACE)":
 
                             st.info(NOTA_GGDI)
 
-                    with tab_mapa:
+                    if vista_grace_regional == 'Mapa por fecha':
                         ds_gws = cargar_dataset_gws(str(ARCHIVO_GWS))
                         fechas = pd.to_datetime(ds_gws["time"].values)
                         etiquetas = [f"{f:%Y-%m}" for f in fechas]
@@ -1989,7 +1986,7 @@ elif seccion == "Agua subterránea (GRACE)":
                             "No debe interpretarse como un mapa de profundidad del acuífero."
                         )
 
-                    with tab_metodo:
+                    if vista_grace_regional == 'Cómo interpretarlo':
                         st.markdown(
                             """
                             La metodología del artículo de Romero y Piña estima GWSa a partir de las
@@ -2026,7 +2023,7 @@ elif seccion == "Hidrogeoquímica":
     if territorio == "Leticia":
         # Calculadora del taller, datos de laboratorio y diagramas.
         if mostrar_hidrogeoquimica is None:
-            st.title("🧪 Hidrogeoquímica de Leticia")
+            cabecera_territorial(st, territorio, "Hidrogeoquímica", secundaria=vista_oga is not None)
             st.warning("No se pudo cargar la calculadora fisicoquímica de SIAMS.")
             st.code(ERROR_MODULO_HIDROGEOQUIMICA, language=None)
             st.caption("Verifica siams/hidrogeoquimica.py, hidrogeoquimica_datos.py e hidrogeoquimica_nucleo.py.")
@@ -2037,7 +2034,7 @@ elif seccion == "Hidrogeoquímica":
     elif territorio == "Bogotá":
         mostrar_fq_bogota()
     else:
-        st.title(f"🧪 Hidrogeoquímica de {territorio}")
+        cabecera_territorial(st, territorio, "Hidrogeoquímica", secundaria=vista_oga is not None)
 
         st.write(
             "Esta sección mostrará puntos de muestreo, parámetros fisicoquímicos y, "
@@ -2099,7 +2096,7 @@ elif seccion == "Cargar datos de campo":
     mostrar_cargar_datos_campo()
 
 elif seccion == "Calidad del agua e IRCA":
-    st.title(f"🚰 Calidad del agua e IRCA – {territorio}")
+    cabecera_territorial(st, territorio, "Calidad del agua e IRCA", secundaria=vista_oga is not None)
 
     st.write(
         "Esta sección presenta la clasificación del riesgo y, cuando existe "
@@ -2160,11 +2157,11 @@ elif seccion == "Origen de humedad atmosférica":
     mostrar_humedad_territorio(territorio)
 
 elif seccion == "Sentinel-2":
-    st.title(f"🛰️ Sentinel-2 · {territorio}")
+    cabecera_territorial(st, territorio, "Sentinel-2", secundaria=vista_oga is not None)
     mostrar_sentinel_territorio(territorio)
 
 elif seccion == "Landsat":
-    st.title(f"🛰️ Landsat · {territorio}")
+    cabecera_territorial(st, territorio, "Landsat", secundaria=vista_oga is not None)
     mostrar_landsat_territorio(territorio)
 
 # =========================================================
@@ -2176,25 +2173,26 @@ elif territorio == "Chingaza" and seccion == "Cobertura y relieve":
     mostrar_relieve_chingaza()
 
 elif seccion == "Cobertura y relieve":
-    st.title(f"🌿 Cobertura y relieve de {territorio}")
-    tab_coberturas, tab_cartografia = st.tabs([
-        "Coberturas MapBiomas", "Mapas y relieve"
-    ])
-    with tab_coberturas:
+    cabecera_territorial(st, territorio, "Cobertura y relieve", secundaria=vista_oga is not None)
+    vista_cobertura = elegir_vista(st, 'Ámbito de consulta', ['Coberturas MapBiomas', 'Mapas y relieve'], key=f"ux04_cobertura_{territorio}", estilo='ambito')
+    if vista_cobertura == 'Coberturas MapBiomas':
         mostrar_coberturas_mapbiomas(territorio)
-    with tab_cartografia:
+    if vista_cobertura == 'Mapas y relieve':
         if territorio in {"Leticia", "Tumaco"}:
-            tab1, tab2 = st.tabs(["Cobertura", "Relieve y geomorfología"])
-            with tab1:
+            vista_mapas_relieve = elegir_vista(st, 'Mapa', ['Cobertura', 'Relieve y geomorfología'], key=f"ux04_mapas_relieve_{territorio}", estilo='radio')
+            if vista_mapas_relieve == 'Cobertura':
                 if territorio == "Leticia":
                     mostrar_mapa_imagen("cobertura", "Coberturas de la tierra del municipio de Leticia", "Instituto SINCHI")
                 else:
                     mostrar_mapa_imagen("cobertura", "Cobertura y uso actual de la tierra en la cuenca del río Mira", "CORPONARIÑO – POMCA Río Mira")
-            with tab2:
+            if vista_mapas_relieve == 'Relieve y geomorfología':
                 if territorio == "Leticia":
                     mostrar_mapa_imagen("relieve", "Geomorfología y características generales del relieve del Trapecio Sur", "Instituto SINCHI")
                 else:
                     mostrar_mapa_imagen("relieve", "Distribución de pendientes en la cuenca hidrográfica del río Mira", "CORPONARIÑO – POMCA Río Mira")
+        elif territorio == "Bogotá":
+            from siams.bogota_cartografia import mostrar_cartografia
+            mostrar_cartografia(st, ("coberturas",), key="bogota_cobertura")
         elif territorio == "Medellín":
             st.subheader("Estructura Ecológica Principal")
             mostrar_mapa_imagen(
@@ -2213,7 +2211,7 @@ elif seccion == "Cobertura y relieve":
 # =========================================================
 
 elif seccion == "Estaciones y datos":
-    st.title(f"📚 Estaciones y disponibilidad de datos – {territorio}")
+    cabecera_territorial(st, territorio, "Estaciones y datos", secundaria=vista_oga is not None)
 
     archivo_ideam = ARCHIVOS_IDEAM.get(territorio)
     if territorio in {"Tumaco", "Arauca"} and archivo_ideam is not None:
@@ -2271,7 +2269,7 @@ elif seccion == "Estaciones y datos":
 # =========================================================
 
 elif seccion == "Monitoreo y curvas":
-    st.title(f"📡 Monitoreo y curvas – {territorio}")
+    cabecera_territorial(st, territorio, "Monitoreo y curvas", secundaria=vista_oga is not None)
 
     st.info(NOTA_MONITOREO)
 
@@ -2309,7 +2307,7 @@ elif seccion == "Monitoreo y curvas":
 
 elif seccion == "Comparar territorios":
 
-    st.title("⚖️ Comparación climática entre territorios")
+    cabecera_territorial(st, territorio, "Comparación climática entre territorios", secundaria=vista_oga is not None)
 
     st.markdown(
         """
@@ -2623,7 +2621,7 @@ elif seccion == "Comparar territorios":
 # =========================================================
 
 elif seccion == "Metodología":
-    st.title("🧭 Metodología")
+    cabecera_territorial(st, territorio, "Metodología", secundaria=vista_oga is not None)
 
     pasos = [
         (
@@ -2666,7 +2664,7 @@ elif seccion == "Metodología":
 
 elif seccion == "Fuentes y descargas":
 
-    st.title("📂 Fuentes y descargas")
+    cabecera_territorial(st, territorio, "Fuentes y descargas", secundaria=vista_oga is not None)
 
     tab_archivos, tab_mapas, tab_fuentes, tab_creditos = st.tabs([
         "Archivos de datos", "Estado de mapas", "Inventario de fuentes",
